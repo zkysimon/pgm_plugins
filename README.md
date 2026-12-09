@@ -28,5 +28,3 @@ git_source: "https://raw.githubusercontent.com/zkysimon/pgm_plugins/main/"
 python3 tools/build_catalog.py
 python3 tools/build_catalog.py --check
 ```
-
-`emoji_kitchen` 暂未加入远程索引，等待将内置 API 密钥改为本地配置。

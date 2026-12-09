@@ -7,7 +7,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAINTAINER = "zkysimon"
 
-# Leave emoji_kitchen out until its embedded API key is moved to local config.
 # PagerMaid compares versions as floats. Increment only the changed plugin's
 # version deliberately; for example, 1.01 -> 1.02, not 1.9 -> 1.10.
 PLUGINS = {
@@ -19,6 +18,7 @@ PLUGINS = {
     "dd": (1.0, "chat", "删除指定区间内自己发送的消息"),
     "ddg": (1.0, "utility", "DuckDuckGo 邮箱别名工具"),
     "dme": (1.0, "chat", "快速删除自己发送的消息"),
+    "emoji_kitchen": (1.0, "media", "将两个 Emoji 融合成贴纸"),
     "fy": (1.0, "chat", "基于 OpenAI 兼容接口的自动翻译"),
     "getdel": (1.0, "admin", "统计群内已注销账号"),
     "grptime": (1.0, "admin", "查询群成员的入群时间"),

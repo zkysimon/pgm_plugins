@@ -89,6 +89,17 @@
       "des_short": "快速删除自己发送的消息"
     },
     {
+      "name": "emoji_kitchen",
+      "version": 1.0,
+      "section": "media",
+      "maintainer": "zkysimon",
+      "size": "4183 B",
+      "supported": true,
+      "des": "将两个 Emoji 融合成贴纸",
+      "des-short": "将两个 Emoji 融合成贴纸",
+      "des_short": "将两个 Emoji 融合成贴纸"
+    },
+    {
       "name": "fy",
       "version": 1.0,
       "section": "chat",
