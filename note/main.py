@@ -1,0 +1,144 @@
+# -*- coding: utf-8 -*-
+import html
+import json
+
+from telethon.extensions import html as tg_html
+
+from pagermaid.enums import Message
+from pagermaid.listener import listener
+from pagermaid.services import sqlite
+from pagermaid.utils import alias_command
+
+
+NOTE_DB_KEY = "note.data"
+
+
+def load_notes() -> dict:
+    """从数据库加载全部笔记。"""
+    try:
+        data = json.loads(sqlite.get(NOTE_DB_KEY, "{}"))
+        return data if isinstance(data, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def save_notes(notes: dict) -> None:
+    """保存全部笔记到数据库。"""
+    sqlite[NOTE_DB_KEY] = json.dumps(notes, ensure_ascii=False)
+
+
+def split_name_and_content(text: str) -> tuple[str, str]:
+    """把 `名称 内容` 拆成两段，内容允许包含空格。"""
+    parts = text.split(maxsplit=1)
+    if len(parts) < 2:
+        return "", ""
+    return parts[0].strip(), parts[1].strip()
+
+
+async def get_reply_text(message: Message) -> str:
+    """获取回复消息中的文本，保留原有格式（转为 HTML 存储）。"""
+    replied = await message.get_reply_message()
+    if not replied:
+        return ""
+
+    raw = (getattr(replied, "raw_text", None) or "").strip()
+    if not raw:
+        return ""
+
+    return tg_html.unparse(replied.raw_text, replied.entities or []).strip()
+
+
+@listener(
+    command="note",
+    description="保存、删除或读取笔记。",
+    parameters="add <笔记名> <内容> / del <笔记名> / list / <笔记名>"
+)
+async def note(message: Message):
+    args = message.parameter or []
+    cmd = alias_command("note")
+
+    if not args:
+        return await message.edit(
+            f"<code>-{cmd} add 笔记名 [笔记内容]</code>\n"
+            f"<code>回复消息后 -{cmd} add 笔记名</code>\n"
+            f"<code>-{cmd} del 笔记名</code>\n"
+            f"<code>-{cmd} list</code>\n"
+            f"<code>-{cmd} 笔记名</code>",
+            parse_mode="html"
+        )
+
+    action = args[0].lower()
+    notes = load_notes()
+
+    if action == "list":
+        if not notes:
+            return await message.edit("❌ 当前没有保存任何笔记。")
+
+        names = "\n".join(f"• <code>{html.escape(name)}</code>" for name in sorted(notes))
+        return await message.edit(f"<b>已保存的笔记:</b>\n{names}", parse_mode="html")
+
+    if action == "add":
+        raw_text = " ".join(args[1:]).strip()
+        note_name, note_content = split_name_and_content(raw_text)
+
+        if raw_text and not note_content:
+            note_name = raw_text
+            note_content = await get_reply_text(message)
+        else:
+            # 命令参数直接输入的内容按纯文本转义存储
+            note_content = html.escape(note_content)
+
+        if not note_name or not note_content:
+            return await message.edit(
+                f"❌ 用法错误\n<code>-{cmd} add 笔记名 [笔记内容]</code>\n<code>回复消息后 -{cmd} add 笔记名</code>",
+                parse_mode="html"
+            )
+
+        notes[note_name] = note_content
+        save_notes(notes)
+        return await message.edit(
+            f"✅ 已保存笔记 <code>{html.escape(note_name)}</code>",
+            parse_mode="html"
+        )
+
+    if action == "del":
+        note_name = " ".join(args[1:]).strip()
+        if not note_name:
+            return await message.edit(
+                f"❌ 用法错误\n<code>-{cmd} del 笔记名</code>",
+                parse_mode="html"
+            )
+
+        if note_name.lower() == "all":
+            if not notes:
+                return await message.edit("❌ 当前没有保存任何笔记。")
+
+            save_notes({})
+            return await message.edit("✅ 已清空全部笔记。")
+
+        if note_name not in notes:
+            return await message.edit(
+                f"❌ 笔记不存在: <code>{html.escape(note_name)}</code>",
+                parse_mode="html"
+            )
+
+        del notes[note_name]
+        save_notes(notes)
+        return await message.edit(
+            f"✅ 已删除笔记 <code>{html.escape(note_name)}</code>",
+            parse_mode="html"
+        )
+
+    note_name = " ".join(args).strip()
+    if note_name not in notes:
+        return await message.edit(
+            f"❌ 笔记不存在: <code>{html.escape(note_name)}</code>",
+            parse_mode="html"
+        )
+
+    content = notes[note_name]
+    try:
+        return await message.edit(content, parse_mode="html")
+    except Exception:
+        # 兼容旧版保存的纯文本笔记
+        return await message.edit(html.escape(content), parse_mode="html")

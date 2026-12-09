@@ -1,0 +1,301 @@
+{
+  "list": [
+    {
+      "name": "aban",
+      "version": 1.0,
+      "section": "admin",
+      "maintainer": "zkysimon",
+      "size": "38784 B",
+      "supported": true,
+      "des": "跨群封禁、解封与禁言管理",
+      "des-short": "跨群封禁、解封与禁言管理",
+      "des_short": "跨群封禁、解封与禁言管理"
+    },
+    {
+      "name": "antisticker",
+      "version": 1.0,
+      "section": "chat",
+      "maintainer": "zkysimon",
+      "size": "2213 B",
+      "supported": true,
+      "des": "按规则处理贴纸回复",
+      "des-short": "按规则处理贴纸回复",
+      "des_short": "按规则处理贴纸回复"
+    },
+    {
+      "name": "atadmin",
+      "version": 1.0,
+      "section": "admin",
+      "maintainer": "zkysimon",
+      "size": "1769 B",
+      "supported": true,
+      "des": "在群里一键提醒管理员",
+      "des-short": "在群里一键提醒管理员",
+      "des_short": "在群里一键提醒管理员"
+    },
+    {
+      "name": "autocaption",
+      "version": 1.0,
+      "section": "media",
+      "maintainer": "zkysimon",
+      "size": "2632 B",
+      "supported": true,
+      "des": "为转发媒体补充说明",
+      "des-short": "为转发媒体补充说明",
+      "des_short": "为转发媒体补充说明"
+    },
+    {
+      "name": "bin",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "4025 B",
+      "supported": true,
+      "des": "查询银行卡 BIN 的公开发行信息",
+      "des-short": "查询银行卡 BIN 的公开发行信息",
+      "des_short": "查询银行卡 BIN 的公开发行信息"
+    },
+    {
+      "name": "dd",
+      "version": 1.0,
+      "section": "chat",
+      "maintainer": "zkysimon",
+      "size": "8215 B",
+      "supported": true,
+      "des": "删除指定区间内自己发送的消息",
+      "des-short": "删除指定区间内自己发送的消息",
+      "des_short": "删除指定区间内自己发送的消息"
+    },
+    {
+      "name": "ddg",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "4950 B",
+      "supported": true,
+      "des": "DuckDuckGo 邮箱别名工具",
+      "des-short": "DuckDuckGo 邮箱别名工具",
+      "des_short": "DuckDuckGo 邮箱别名工具"
+    },
+    {
+      "name": "dme",
+      "version": 1.0,
+      "section": "chat",
+      "maintainer": "zkysimon",
+      "size": "19777 B",
+      "supported": true,
+      "des": "快速删除自己发送的消息",
+      "des-short": "快速删除自己发送的消息",
+      "des_short": "快速删除自己发送的消息"
+    },
+    {
+      "name": "fy",
+      "version": 1.0,
+      "section": "chat",
+      "maintainer": "zkysimon",
+      "size": "12538 B",
+      "supported": true,
+      "des": "基于 OpenAI 兼容接口的自动翻译",
+      "des-short": "基于 OpenAI 兼容接口的自动翻译",
+      "des_short": "基于 OpenAI 兼容接口的自动翻译"
+    },
+    {
+      "name": "getdel",
+      "version": 1.0,
+      "section": "admin",
+      "maintainer": "zkysimon",
+      "size": "4103 B",
+      "supported": true,
+      "des": "统计群内已注销账号",
+      "des-short": "统计群内已注销账号",
+      "des_short": "统计群内已注销账号"
+    },
+    {
+      "name": "grptime",
+      "version": 1.0,
+      "section": "admin",
+      "maintainer": "zkysimon",
+      "size": "5354 B",
+      "supported": true,
+      "des": "查询群成员的入群时间",
+      "des-short": "查询群成员的入群时间",
+      "des_short": "查询群成员的入群时间"
+    },
+    {
+      "name": "info",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "5787 B",
+      "supported": true,
+      "des": "查询 Telegram 群组或用户信息",
+      "des-short": "查询 Telegram 群组或用户信息",
+      "des_short": "查询 Telegram 群组或用户信息"
+    },
+    {
+      "name": "lottery",
+      "version": 1.0,
+      "section": "chat",
+      "maintainer": "zkysimon",
+      "size": "11829 B",
+      "supported": true,
+      "des": "发起群内抽奖",
+      "des-short": "发起群内抽奖",
+      "des_short": "发起群内抽奖"
+    },
+    {
+      "name": "mitts",
+      "version": 1.0,
+      "section": "media",
+      "maintainer": "zkysimon",
+      "size": "12873 B",
+      "supported": true,
+      "des": "小米 MiMo 文本转语音",
+      "des-short": "小米 MiMo 文本转语音",
+      "des_short": "小米 MiMo 文本转语音"
+    },
+    {
+      "name": "msginfo",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "7444 B",
+      "supported": true,
+      "des": "查看消息字段用于调试",
+      "des-short": "查看消息字段用于调试",
+      "des_short": "查看消息字段用于调试"
+    },
+    {
+      "name": "mtts",
+      "version": 1.0,
+      "section": "media",
+      "maintainer": "zkysimon",
+      "size": "19744 B",
+      "supported": true,
+      "des": "微软 Edge 文本转语音",
+      "des-short": "微软 Edge 文本转语音",
+      "des_short": "微软 Edge 文本转语音"
+    },
+    {
+      "name": "music",
+      "version": 1.0,
+      "section": "media",
+      "maintainer": "zkysimon",
+      "size": "32185 B",
+      "supported": true,
+      "des": "音乐搜索工具",
+      "des-short": "音乐搜索工具",
+      "des_short": "音乐搜索工具"
+    },
+    {
+      "name": "newspaper",
+      "version": 1.0,
+      "section": "media",
+      "maintainer": "zkysimon",
+      "size": "61953 B",
+      "supported": true,
+      "des": "生成群聊复古报纸",
+      "des-short": "生成群聊复古报纸",
+      "des_short": "生成群聊复古报纸"
+    },
+    {
+      "name": "note",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "4614 B",
+      "supported": true,
+      "des": "保存、删除和读取笔记",
+      "des-short": "保存、删除和读取笔记",
+      "des_short": "保存、删除和读取笔记"
+    },
+    {
+      "name": "pgm_openai",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "92646 B",
+      "supported": true,
+      "des": "OpenAI 兼容对话与生图",
+      "des-short": "OpenAI 兼容对话与生图",
+      "des_short": "OpenAI 兼容对话与生图"
+    },
+    {
+      "name": "pmcaptcha",
+      "version": 1.0,
+      "section": "admin",
+      "maintainer": "zkysimon",
+      "size": "31610 B",
+      "supported": true,
+      "des": "私聊入群验证管理",
+      "des-short": "私聊入群验证管理",
+      "des_short": "私聊入群验证管理"
+    },
+    {
+      "name": "qr",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "4034 B",
+      "supported": true,
+      "des": "生成或解码二维码",
+      "des-short": "生成或解码二维码",
+      "des_short": "生成或解码二维码"
+    },
+    {
+      "name": "quote",
+      "version": 1.0,
+      "section": "media",
+      "maintainer": "zkysimon",
+      "size": "116148 B",
+      "supported": true,
+      "des": "把对话渲染成贴纸",
+      "des-short": "把对话渲染成贴纸",
+      "des_short": "把对话渲染成贴纸"
+    },
+    {
+      "name": "rate",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "5406 B",
+      "supported": true,
+      "des": "查询汇率",
+      "des-short": "查询汇率",
+      "des_short": "查询汇率"
+    },
+    {
+      "name": "speedtest_cn",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "5776 B",
+      "supported": true,
+      "des": "使用 Speedtest CLI 测速",
+      "des-short": "使用 Speedtest CLI 测速",
+      "des_short": "使用 Speedtest CLI 测速"
+    },
+    {
+      "name": "sticker",
+      "version": 1.0,
+      "section": "media",
+      "maintainer": "zkysimon",
+      "size": "14999 B",
+      "supported": true,
+      "des": "贴纸包与贴纸转换工具",
+      "des-short": "贴纸包与贴纸转换工具",
+      "des_short": "贴纸包与贴纸转换工具"
+    },
+    {
+      "name": "yum",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "22855 B",
+      "supported": true,
+      "des": "频道插件管理器",
+      "des-short": "频道插件管理器",
+      "des_short": "频道插件管理器"
+    }
+  ]
+}
