@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# PagerMaid 运行时文件
+*.session
+*.session-journal
+pagermaid.session*
+
+# 本地配置与日志
+.env
+*.log
+.venv/
+venv/
+
+# 编辑器/系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
