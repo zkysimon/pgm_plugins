@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
+import hashlib
 import html
 import json
+import secrets
+import time
 
 from telethon.extensions import html as tg_html
 
@@ -11,6 +14,8 @@ from pagermaid.utils import alias_command
 
 
 NOTE_DB_KEY = "note.data"
+CLEAR_CONFIRM_SECONDS = 60
+_pending_clear: tuple[int, int, float, str, bytes] | None = None
 
 
 def load_notes() -> dict:
@@ -51,9 +56,10 @@ async def get_reply_text(message: Message) -> str:
 @listener(
     command="note",
     description="保存、删除或读取笔记。",
-    parameters="add <笔记名> <内容> / del <笔记名> / list / <笔记名>"
+    parameters="add &lt;笔记名&gt; &lt;内容&gt; / del &lt;笔记名&gt; / delall / list / &lt;笔记名&gt;"
 )
 async def note(message: Message):
+    global _pending_clear
     args = message.parameter or []
     cmd = html.escape(alias_command("note"))
 
@@ -63,6 +69,7 @@ async def note(message: Message):
             f"<code>-{cmd} add &lt;笔记名&gt; &lt;内容&gt;</code>：保存新笔记\n"
             f"<code>-{cmd} add &lt;笔记名&gt;</code>：回复消息时保存其内容\n"
             f"<code>-{cmd} del &lt;笔记名&gt;</code>：删除笔记\n"
+            f"<code>-{cmd} delall</code>：清空全部笔记（需确认）\n"
             f"<code>-{cmd} list</code>：列出笔记名\n"
             f"<code>-{cmd} &lt;笔记名&gt;</code>：读取笔记",
             parse_mode="html"
@@ -110,13 +117,6 @@ async def note(message: Message):
                 parse_mode="html"
             )
 
-        if note_name.lower() == "all":
-            if not notes:
-                return await message.edit("ℹ️ 暂无笔记。")
-
-            save_notes({})
-            return await message.edit("✅ 已清空全部笔记。")
-
         if note_name not in notes:
             return await message.edit(
                 f"❌ 笔记不存在：<code>{html.escape(note_name)}</code>",
@@ -129,6 +129,49 @@ async def note(message: Message):
             f"✅ 已删除笔记 <code>{html.escape(note_name)}</code>",
             parse_mode="html"
         )
+
+    if action == "delall":
+        # 清空全部笔记只能由本人发起和确认，不接受转发或 sudo 代用。
+        if not message.out or message.fwd_from is not None or not message.sender_id:
+            return
+        me = await message.client.get_me()
+        if me is None or message.sender_id != me.id or message.chat_id is None:
+            return
+        notes = load_notes()
+        if not notes:
+            return await message.edit("ℹ️ 暂无笔记。")
+
+        fingerprint = hashlib.sha256(json.dumps(notes, sort_keys=True).encode()).digest()
+        now = time.monotonic()
+        if len(args) == 1:
+            code = secrets.token_hex(4)
+            _pending_clear = (
+                message.sender_id, message.chat_id, now + CLEAR_CONFIRM_SECONDS, code, fingerprint,
+            )
+            return await message.edit(
+                f"⚠️ 将清空全部 {len(notes)} 条笔记。\n"
+                f"如确认，请在 1 分钟内在此聊天发送 <code>-{cmd} delall confirm {code}</code>",
+                parse_mode="html",
+            )
+
+        if len(args) == 3 and args[1] == "confirm":
+            pending = _pending_clear
+            if (
+                pending is not None
+                and pending[:2] == (message.sender_id, message.chat_id)
+                and now < pending[2]
+                and len(args[2]) == 8 and args[2].isascii()
+                and secrets.compare_digest(args[2], pending[3])
+            ):
+                _pending_clear = None
+                if pending[4] == fingerprint:
+                    save_notes({})
+                    return await message.edit("✅ 已清空全部笔记。")
+            return await message.edit(
+                f"❌ 确认无效、已过期或笔记有变动。请重新发送 <code>-{cmd} delall</code>。",
+                parse_mode="html",
+            )
+        return await message.edit(f"用法：<code>-{cmd} delall</code>", parse_mode="html")
 
     note_name = " ".join(args).strip()
     if note_name not in notes:

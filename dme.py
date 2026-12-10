@@ -220,14 +220,16 @@ def _topic_id(message: Message) -> int | None:
     return None
 
 
-async def _is_forum(message: Message) -> bool:
-    """当前聊天是否为话题群。"""
+async def _is_forum(message: Message) -> bool | None:
+    """返回话题群状态；无法确认时返回 None。"""
     chat = getattr(message, "chat", None)
     if chat is None:
         try:
             chat = await message.get_chat()
         except Exception:
-            return False
+            return None
+    if chat is None or (getattr(chat, "megagroup", False) and not hasattr(chat, "forum")):
+        return None
     return bool(getattr(chat, "forum", False))
 
 
@@ -417,7 +419,12 @@ async def dme(message: Message):
     client = message.client
     chat_id = message.chat_id
     topic_id = _topic_id(message)
-    general_only = await _is_forum(message) and topic_id is None
+    general_only = False
+    if topic_id is None:
+        forum = await _is_forum(message)
+        if forum is None:
+            return await message.edit("❌ 无法确认当前聊天的话题范围，未执行删除。请稍后重试。")
+        general_only = forum
 
     # 取历史消息与上传素材互不依赖，并行处理
     messages_to_process, troll_media = await asyncio.gather(

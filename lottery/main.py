@@ -7,7 +7,7 @@ import html
 
 from pagermaid.enums import Message
 from pagermaid.services import bot, sqlite
-from pagermaid.utils import alias_command
+from pagermaid.utils import alias_command, logs
 from pagermaid.listener import listener
 
 
@@ -118,6 +118,7 @@ def clear_lottery_data(chat_id: int, topic_id: int | None = None):
         get_lottery_key(chat_id, "win", topic_id),
         get_lottery_key(chat_id, "title", topic_id),
         get_lottery_key(chat_id, "keyword", topic_id),
+        get_lottery_key(chat_id, "pending_result", topic_id),
     ]
     for key in keys_to_delete:
         if key in sqlite:
@@ -153,7 +154,10 @@ async def format_user_mention(user_id: int) -> str:
 
 
 async def build_lottery_end_text(chat_id: int, topic_id: int | None = None) -> str | None:
-    """结束抽奖并生成结果文本，调用方负责发送消息"""
+    """计算并保存唯一一份待发送结果；调用者必须持有话题锁。"""
+    key = get_lottery_key(chat_id, "pending_result", topic_id)
+    if end_text := sqlite.get(key):
+        return end_text
     state = get_state(chat_id, topic_id)
     if not state["start"]:
         return None
@@ -179,24 +183,29 @@ async def build_lottery_end_text(chat_id: int, topic_id: int | None = None) -> s
     else:
         end_text = f"<b>{html.escape(state['title'])}</b> 已开奖，但没有用户中奖。"
 
-    clear_lottery_data(chat_id, topic_id)
+    sqlite[key] = end_text
     return end_text
 
 
-async def lottery_end(chat_id: int, topic_id: int | None = None):
-    """结束抽奖并发送结果"""
+async def lottery_end(
+    chat_id: int, topic_id: int | None = None, *, expected_result: str | None = None
+) -> bool | None:
+    """发送待发结果，成功后才清理。失败保留同一组中奖者，供手动重发。"""
     async with get_chat_lock(chat_id, topic_id):
+        if expected_result is not None:
+            # 延迟的入场回复不能触发下一轮开奖。
+            if sqlite.get(get_lottery_key(chat_id, "pending_result", topic_id)) != expected_result:
+                return None
         end_text = await build_lottery_end_text(chat_id, topic_id)
-
-    if not end_text:
-        return
-
-    try:
-        await bot.send_message(
-            chat_id, end_text, parse_mode='html', reply_to=topic_id
-        )
-    except Exception:
-        pass
+        if not end_text:
+            return None
+        try:
+            await bot.send_message(chat_id, end_text, parse_mode="html", reply_to=topic_id)
+        except Exception as exc:
+            logs.warning(f"lottery: 结果未确认发送（{type(exc).__name__}），已保留待发结果")
+            return False
+        clear_lottery_data(chat_id, topic_id)
+        return True
 
 
 @listener(incoming=True, outgoing=True, groups_only=True)
@@ -222,6 +231,8 @@ async def handle_lottery_join(message: Message):
         state = get_state(message.chat_id, topic_id)
         if not state["start"] or message.text != state["keyword"]:
             return
+        if sqlite.get(get_lottery_key(message.chat_id, "pending_result", topic_id)):
+            return
         if is_participant(message.chat_id, sender.id, topic_id):
             return
 
@@ -245,10 +256,7 @@ async def handle_lottery_join(message: Message):
         pass
 
     if end_text:
-        with contextlib.suppress(Exception):
-            await bot.send_message(
-                message.chat_id, end_text, parse_mode='html', reply_to=topic_id
-            )
+        await lottery_end(message.chat_id, topic_id, expected_result=end_text)
 
 
 async def create_lottery(
@@ -284,7 +292,7 @@ async def create_lottery(
     command="lottery",
     groups_only=True,
     need_admin=True,
-    parameters="<奖品数/总人数> <关键词> <标题> | 强制开奖",
+    parameters="&lt;奖品数/总人数&gt; &lt;关键词&gt; &lt;标题&gt; | 强制开奖",
     description="在当前群组或话题发起抽奖；进度在重启后保留。"
 )
 async def lottery_command(message: Message):
@@ -297,14 +305,21 @@ async def lottery_command(message: Message):
         cmd = html.escape(alias_command("lottery"))
         await message.edit(f"ℹ️ <b>群内抽奖</b>\n"
                            f"<code>-{cmd} 1/10 口令 抽奖标题</code>：发起抽奖\n"
-                           f"<code>-{cmd} 强制开奖</code>：立即开奖", parse_mode='html')
+                           f"<code>-{cmd} 强制开奖</code>：立即开奖，或重发待发送的结果", parse_mode='html')
         return
 
     if args_str == "强制开奖":
-        if not get_state(message.chat_id, topic_id)["start"]:
+        sent = await lottery_end(message.chat_id, topic_id)
+        if sent is None:
             return await message.edit("ℹ️ 当前没有进行中的抽奖。")
-        await message.edit("✅ 已强制开奖。")
-        return await lottery_end(message.chat_id, topic_id)
+        if not sent:
+            cmd = html.escape(alias_command("lottery"))
+            return await message.edit(
+                "⚠️ 未能确认结果已发送，中奖名单已保留。\n"
+                f"确认群内没有结果后，可用 <code>-{cmd} 强制开奖</code> 重发。",
+                parse_mode="html",
+            )
+        return await message.edit("✅ 开奖结果已发送。")
 
     if len(args) < 3:
         return await message.edit(

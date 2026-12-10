@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
 from datetime import datetime, timedelta
-from asyncio import sleep
 import html
 
 from pagermaid.listener import listener
@@ -10,6 +9,7 @@ from pagermaid.enums import Message
 # 导入 Telethon 的相关错误类型和底层函数
 from telethon.errors.rpcerrorlist import ChatAdminRequiredError, UserAdminInvalidError, FloodWaitError
 from telethon.tl.functions.channels import GetParticipantRequest
+from telethon.tl.types import ChannelParticipantCreator
 
 
 @listener(
@@ -22,8 +22,14 @@ from telethon.tl.functions.channels import GetParticipantRequest
 async def get_del(message: Message):
     """获取并可选清理群组内的已注销账号"""
 
-    kick_keyword = ' '.join(message.parameter).lower()
-    should_kick = "clean" in kick_keyword or "清理" in kick_keyword
+    args = [arg.casefold() for arg in (message.parameter or [])]
+    if args not in ([], ["clean"], ["清理"]):
+        command = html.escape(alias_command("getdel"))
+        return await message.edit(
+            f"❌ 参数不正确。统计：<code>-{command}</code>；清理：<code>-{command} clean</code>",
+            parse_mode="html",
+        )
+    should_kick = bool(args)
 
     if should_kick:
         await message.edit("⏳ 正在检查清理权限...")
@@ -34,9 +40,8 @@ async def get_del(message: Message):
                 participant=me
             ))
             participant = participant_info.participant
-            if not (hasattr(participant,
-                            'admin_rights') and participant.admin_rights and participant.admin_rights.ban_users):
-                # 【代码修正处】
+            rights = getattr(participant, "admin_rights", None)
+            if not (isinstance(participant, ChannelParticipantCreator) or getattr(rights, "ban_users", False)):
                 return await message.edit(
                     "❌ <b>权限不足</b>\n我需要<b>封禁用户 (Ban Users)</b> 的权限才能执行清理操作。", parse_mode='html')
         except Exception as e:
@@ -47,6 +52,7 @@ async def get_del(message: Message):
     await message.edit("⏳ 正在遍历群成员，请稍候...")
     member_count = 0
     kicked_count = 0
+    failed_count = 0
 
     try:
         async for member in message.client.iter_participants(message.chat_id):
@@ -62,20 +68,22 @@ async def get_del(message: Message):
                         )
                         kicked_count += 1
                     except FloodWaitError as e:
-                        await message.edit(
-                            f"🕒 <b>操作频繁</b>\nTelegram 服务器限制了此操作，请等待 {e.seconds} 秒后再试。",
-                            parse_mode='html')
-                        await sleep(e.seconds)
+                        return await message.edit(
+                            f"⚠️ Telegram 限流，清理已停止。已移出 {kicked_count} 个，"
+                            f"请等待 {e.seconds} 秒后再试。"
+                        )
                     except (UserAdminInvalidError, ChatAdminRequiredError):
-                        # 【代码修正处】
-                        return await message.edit("❌ <b>权限丢失</b>\n在操作过程中失去了封禁权限，清理已中止。",
-                                                  parse_mode='html')
+                        return await message.edit(
+                            f"❌ 没有足够权限继续清理，已停止。已移出 {kicked_count} 个。"
+                        )
                     except Exception:
-                        pass
+                        failed_count += 1
 
         if should_kick:
             await message.edit(
-                f"✅ <b>清理完毕</b>\n\n此群组共有死号 <code>{member_count}</code> 个，已成功移出 <code>{kicked_count}</code> 个。",
+                f"{'⚠️ 部分账号未能移出' if failed_count else '✅ 清理完毕'}\n\n"
+                f"已注销账号：<code>{member_count}</code> 个；已移出：<code>{kicked_count}</code> 个；"
+                f"失败：<code>{failed_count}</code> 个。",
                 parse_mode='html')
         else:
             await message.edit(

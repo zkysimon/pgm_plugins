@@ -4,6 +4,8 @@ import asyncio
 import html
 from json.decoder import JSONDecodeError
 
+from telethon.tl.types import MessageEntityBlockquote
+
 from pagermaid.listener import listener
 from pagermaid.enums import Message
 from pagermaid.services import sqlite
@@ -123,15 +125,17 @@ async def translate_ai(text: str, target_lang: str) -> tuple[str | None, str | N
         logs.error(f"fy: AI 翻译请求失败: {e}")
         return None, str(e)
 
-    choices = data.get("choices") or []
-    if not choices:
-        return None, "接口未返回任何结果。"
-    content = (choices[0].get("message") or {}).get("content")
+    choices = data.get("choices") if isinstance(data, dict) else None
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        return None, "接口未返回有效的翻译结果。"
+    reply = choices[0].get("message")
+    content = reply.get("content") if isinstance(reply, dict) else None
     if isinstance(content, list):
         content = "".join(
-            part.get("text", "") for part in content if isinstance(part, dict)
+            part["text"] for part in content
+            if isinstance(part, dict) and isinstance(part.get("text"), str)
         )
-    result = _clean_output(content or "")
+    result = _clean_output(content if isinstance(content, str) else "")
     if not result:
         return None, "模型未返回文本内容。"
     return result, None
@@ -309,9 +313,12 @@ async def handle_fy_command(message: Message):
             )
         return
 
-    reply = await message.get_reply_message() if _is_real_reply(message) else None
-    reply_text = reply.text.strip() if reply and reply.text and not reply.sticker else ""
-    if reply_text:
+    if _is_real_reply(message):
+        reply = await message.get_reply_message()
+        reply_text = (reply.raw_text or "").strip() if reply and not reply.sticker else ""
+        if not reply_text:
+            await message.edit("ℹ️ 回复的消息没有可翻译的文字，自动翻译设置未改变。")
+            return
         translated_text, error = await translate_ai(reply_text, "zh-CN")
         if translated_text:
             await message.edit(f"<blockquote>{html.escape(translated_text)}</blockquote>", parse_mode='html')
@@ -330,24 +337,51 @@ async def handle_fy_command(message: Message):
     await _notify_and_delete(message, f"已在{scope}中 <b>{action}</b> 自动翻译。")
 
 
+def _utf16_length(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
+
+
 @listener(outgoing=True, ignore_edited=True)
 async def auto_translate_listener(message: Message):
-    """监听所有发出的消息，并根据设置进行翻译。"""
-    if not message.text or message.text.startswith(("-", ",", "，", "/")):
+    """只翻译本人原始发言，并在写回前核对消息未改变。"""
+    original = message.raw_text or ""
+    if not original.strip() or original.startswith(("-", ",", "，", "/")):
+        return
+    if not message.out or not message.sender_id or message.fwd_from is not None:
         return
 
-    if not _is_enabled(message.chat_id, _topic_id(message)):
+    chat_id = message.chat_id
+    topic_id = _topic_id(message)
+    if not chat_id or not _is_enabled(chat_id, topic_id):
         return
 
+    original_edit_date = message.edit_date
+    original_entities = list(message.entities or [])
     target_lang = sqlite.get("fy.to_lang", "en")
+    try:
+        me = await message.client.get_me()
+        if me is None or message.sender_id != me.id:
+            return
+        translated, error = await translate_ai(original, target_lang)
+        if error:
+            logs.error("fy: 自动翻译失败，未修改原消息")
+            return
+        if not translated or translated.strip().casefold() == original.strip().casefold():
+            return
 
-    translated_text, error = await translate_ai(message.text, target_lang)
-    if error:
-        logs.error(f"fy: 自动翻译失败: {error}")
-        return
+        latest = await message.client.get_messages(chat_id, ids=message.id)
+        if (not latest or not latest.out or latest.sender_id != me.id
+                or latest.fwd_from is not None or latest.raw_text != original
+                or latest.edit_date != original_edit_date
+                or list(latest.entities or []) != original_entities
+                or not _is_enabled(chat_id, topic_id)
+                or sqlite.get("fy.to_lang", "en") != target_lang):
+            return
 
-    if translated_text and translated_text.strip().lower() != message.text.strip().lower():
-        original_text_safe = html.escape(message.text)
-        translated_text_safe = html.escape(translated_text)
-        new_text = f"{original_text_safe}\n\n<blockquote>{translated_text_safe}</blockquote>"
-        await message.edit(new_text, parse_mode='html')
+        prefix = original + "\n\n"
+        entities = original_entities + [
+            MessageEntityBlockquote(offset=_utf16_length(prefix), length=_utf16_length(translated)),
+        ]
+        await latest.edit(prefix + translated, formatting_entities=entities)
+    except Exception as exc:
+        logs.error(f"fy: 自动翻译未能完成 ({type(exc).__name__})")

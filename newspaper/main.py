@@ -1168,6 +1168,17 @@ async def _schedule_command(message: Message, args: list[str]):
     plans = _load_schedules()
     action = args[0].lower() if args else "status"
     if action == "list" and len(args) == 1:
+        me = await message.client.get_me()
+        if (me is None or not message.out or message.sender_id != me.id
+                or not message.is_private or message.chat_id != me.id):
+            command = html.escape(alias_command("newspaper"))
+            return await _edit(
+                message,
+                f"ℹ️ 全部计划仅在收藏夹查看。\n"
+                f"当前计划：<code>-{command} schedule status</code>",
+            )
+        # 查询账号期间，定时任务可能刚写入新的状态。
+        plans = _load_schedules()
         if not plans:
             return await _edit(message, "🗞 尚未设置定时出刊计划。")
         # 每页最多 5 项，保证 HTML 消息长度充足。
@@ -1250,7 +1261,7 @@ async def _help(message: Message):
         "\n<b>定时出刊</b>\n"
         f"<code>-{command} schedule 23:00 today</code>：每天 23 点出当天报纸\n"
         f"<code>-{command} schedule 09:00 yesterday</code>：每天 9 点出昨日刊\n"
-        f"<code>-{command} schedule [status/list/pause/resume/off]</code>：查看当前/全部、暂停、恢复、删除计划\n"
+        f"<code>-{command} schedule [status/list/pause/resume/off]</code>：查看当前/全部（仅收藏夹）、暂停、恢复、删除计划\n"
         "\n<b>配置</b>\n"
         f"<code>-{command} model [模型名/reset]</code>：报纸专用模型\n"
         f"<code>-{command} title [报头/reset]</code>：设置报头，最多 12 字\n"
@@ -1340,7 +1351,7 @@ async def newspaper(message: Message):
                 f"最多 {MAX_MESSAGES} 条 / 7 天；输入上限 {MAX_INPUT_CHARS} 个 JSON 字符\n"
                 "输出：仅一张图片（不附文件、说明或链接）；字体自动查找/下载。\n"
                 f"已保存 {len(_load_schedules())} 个定时计划。可用 <code>-{html.escape(alias_command('newspaper'))} schedule status</code> 查看当前计划、"
-                f"<code>-{html.escape(alias_command('newspaper'))} schedule list</code> 查看全部。"
+                f"<code>-{html.escape(alias_command('newspaper'))} schedule list</code> 在收藏夹查看全部。"
             ))
         demo = action == "demo" and len(args) == 1
         selection = None if demo else _parse_range(args, message.date, tz)

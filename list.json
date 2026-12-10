@@ -57,10 +57,10 @@
     },
     {
       "name": "dd",
-      "version": 1.02,
+      "version": 1.03,
       "section": "chat",
       "maintainer": "zkysimon",
-      "size": "8275 B",
+      "size": "8617 B",
       "supported": true,
       "des": "删除指定区间内自己发送的消息",
       "des-short": "删除指定区间内自己发送的消息",
@@ -79,10 +79,10 @@
     },
     {
       "name": "dme",
-      "version": 1.02,
+      "version": 1.03,
       "section": "chat",
       "maintainer": "zkysimon",
-      "size": "20027 B",
+      "size": "20369 B",
       "supported": true,
       "des": "快速删除自己发送的消息",
       "des-short": "快速删除自己发送的消息",
@@ -101,10 +101,10 @@
     },
     {
       "name": "fy",
-      "version": 1.02,
+      "version": 1.03,
       "section": "chat",
       "maintainer": "zkysimon",
-      "size": "12688 B",
+      "size": "14249 B",
       "supported": true,
       "des": "基于 OpenAI 兼容接口的自动翻译",
       "des-short": "基于 OpenAI 兼容接口的自动翻译",
@@ -112,10 +112,10 @@
     },
     {
       "name": "getdel",
-      "version": 1.02,
+      "version": 1.03,
       "section": "admin",
       "maintainer": "zkysimon",
-      "size": "4118 B",
+      "size": "4470 B",
       "supported": true,
       "des": "统计群内已注销账号",
       "des-short": "统计群内已注销账号",
@@ -145,10 +145,10 @@
     },
     {
       "name": "lottery",
-      "version": 1.01,
+      "version": 1.02,
       "section": "chat",
       "maintainer": "zkysimon",
-      "size": "12029 B",
+      "size": "13155 B",
       "supported": true,
       "des": "发起群内抽奖",
       "des-short": "发起群内抽奖",
@@ -200,10 +200,10 @@
     },
     {
       "name": "newspaper",
-      "version": 1.03,
+      "version": 1.04,
       "section": "media",
       "maintainer": "zkysimon",
-      "size": "65958 B",
+      "size": "66556 B",
       "supported": true,
       "des": "生成群聊复古报纸",
       "des-short": "生成群聊复古报纸",
@@ -211,10 +211,10 @@
     },
     {
       "name": "note",
-      "version": 1.01,
+      "version": 1.02,
       "section": "utility",
       "maintainer": "zkysimon",
-      "size": "4827 B",
+      "size": "6839 B",
       "supported": true,
       "des": "保存、删除和读取笔记",
       "des-short": "保存、删除和读取笔记",
@@ -307,17 +307,6 @@
       "des": "贴纸包与贴纸转换工具",
       "des-short": "贴纸包与贴纸转换工具",
       "des_short": "贴纸包与贴纸转换工具"
-    },
-    {
-      "name": "yum",
-      "version": 1.02,
-      "section": "utility",
-      "maintainer": "zkysimon",
-      "size": "23020 B",
-      "supported": true,
-      "des": "频道插件管理器",
-      "des-short": "频道插件管理器",
-      "des_short": "频道插件管理器"
     }
   ]
 }
