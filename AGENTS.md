@@ -4,7 +4,7 @@
 
 这是基于 Telethon 的 [PagerMaid-Modify](https://github.com/TeamPGM/PagerMaid-Modify) 第三方插件源，不是 PagerMaid 本体，也不面向 PagerMaid-Pyro。
 
-- 根目录的 `<插件名>.py` 是唯一源码，也是手动安装入口。`tools/build_catalog.py` 的 `PLUGINS` 是发布清单；`list.json` 和 `<插件名>/main.py` 均由它生成，不手改。
+- `<插件名>/main.py` 是唯一源码，也是插件源下载入口。不要在根目录保留重复插件文件。`tools/build_catalog.py` 的 `PLUGINS` 是发布清单；`list.json` 由脚本读取各插件源码生成，不手改。
 - Modify 只下载所选插件的 `main.py`。每个插件必须能单文件安装，不能依赖本仓库里的共享模块或其他插件文件。允许沿用宿主提供的模块；确需新第三方库时，沿用文件内 `pip_install` 的做法，不为单个插件引入全仓库依赖配置。
 
 ## Telegram 提示风格
@@ -39,8 +39,8 @@ async def show_add_usage(message):
 
 ## 验证与发布
 
-1. 只修改根目录源码；需要分发的插件才递增 `PLUGINS` 中对应版本。上游用数字而非语义版本比较，例如 `1.10` 等于 `1.1`。
-2. 运行以下命令，把源码、清单和生成产物一起提交。纯文档修改不抬版本、不重生成。
+1. 只修改对应插件目录的 `main.py`；需要分发的插件才递增 `PLUGINS` 中对应版本。上游用数字而非语义版本比较，例如 `1.10` 等于 `1.1`。
+2. 运行以下命令，把源码、版本清单和生成的 `list.json` 一起提交。纯文档修改不抬版本、不重生成。
 
 ```sh
 python3 tools/build_catalog.py

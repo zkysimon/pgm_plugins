@@ -45,13 +45,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="仅检查，不写入文件")
     args = parser.parse_args()
-    output = {}
     entries = []
     for name, (version, section, description) in sorted(PLUGINS.items()):
-        filename = f"{name}.py"
-        content = (ROOT / filename).read_bytes()
+        source = ROOT / name / "main.py"
+        filename = source.relative_to(ROOT).as_posix()
+        if not source.is_file():
+            raise SystemExit(f"缺少插件源码: {filename}")
+        content = source.read_bytes()
         compile(content.decode("utf-8"), filename, "exec")
-        output[ROOT / name / "main.py"] = content
         entries.append({
             "name": name,
             "version": version,
@@ -64,18 +65,13 @@ def main():
             "des_short": description,
         })
 
-    output[ROOT / "list.json"] = (
-        json.dumps({"list": entries}, ensure_ascii=False, indent=2) + "\n"
-    ).encode("utf-8")
+    catalog = ROOT / "list.json"
+    content = (json.dumps({"list": entries}, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if args.check:
-        stale = [str(p.relative_to(ROOT)) for p, data in output.items()
-                 if not p.is_file() or p.read_bytes() != data]
-        if stale:
-            raise SystemExit("插件源缺文件或未更新: " + ", ".join(stale))
+        if not catalog.is_file() or catalog.read_bytes() != content:
+            raise SystemExit("插件源缺文件或未更新: list.json")
     else:
-        for path, data in output.items():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
+        catalog.write_bytes(content)
     print(f"插件源: {len(entries)} 项，{'检查通过' if args.check else '已生成'}")
 
 
