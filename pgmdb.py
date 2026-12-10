@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """用 PagerMaid 自己的 SqliteDict 管理现有键，不执行任意 SQL。"""
 
+import asyncio
 import hashlib
 import html
 import json
@@ -9,6 +10,7 @@ import pickle
 import re
 import secrets
 import time
+from contextlib import suppress
 from dataclasses import dataclass
 
 from telethon.tl.types import MessageEntityBlockquote, MessageEntityCode
@@ -16,11 +18,13 @@ from telethon.tl.types import MessageEntityBlockquote, MessageEntityCode
 from pagermaid.enums import Message
 from pagermaid.listener import listener
 from pagermaid.services import sqlite
+from pagermaid.utils import alias_command
 
 MESSAGE_LIMIT = 4000
 # 给一条外层折叠引用留出一个实体，其余用于逐行复制。
 MAX_CODE_LINES = 99
-CONFIRM_SECONDS = 120
+EDIT_CONFIRM_SECONDS = 120
+DELETE_CONFIRM_SECONDS = 60
 MAX_JSON = 3000
 KEY_LIMIT = 160
 SECRET_NAME = re.compile(
@@ -52,6 +56,7 @@ class Pending:
 
 
 pending: Pending | None = None
+prompt_tasks: set[asyncio.Task] = set()
 
 
 def _known_key(key):
@@ -189,7 +194,7 @@ async def _send_quote(message, title, content, *, edit_first, code_lines=False):
             await message.client.send_message("me", body, **options)
 
 
-def _mutate(action, key, raw, chat_id, account_id):
+def _mutate(action, key, raw, chat_id, account_id, command):
     global pending
     now = time.monotonic()
     if pending and pending.expires <= now:
@@ -213,7 +218,7 @@ def _mutate(action, key, raw, chat_id, account_id):
         return "已修改。"
 
     if action == "del" and raw:
-        raise InputError("用法：-pgmdb del <键名>")
+        raise InputError(f"用法：{command} del <键名>")
     current = _known_key(key)
     new = None
     if action == "edit":
@@ -227,13 +232,24 @@ def _mutate(action, key, raw, chat_id, account_id):
             return "值没有变化，未写入。"
 
     code = secrets.token_hex(4)
+    seconds = DELETE_CONFIRM_SECONDS if action == "del" else EDIT_CONFIRM_SECONDS
     pending = Pending(
-        action, key, chat_id, account_id, code, now + CONFIRM_SECONDS,
+        action, key, chat_id, account_id, code, now + seconds,
         _fingerprint(current), new,
     )
     verb = "删除" if action == "del" else "修改"
-    cmd = html.escape(f"-pgmdb {action} {key} confirm {code}")
-    return f"确认{verb}请在两分钟内于此聊天发送：\n<code>{cmd}</code>"
+    cmd = html.escape(f"{command} {action} {key} confirm {code}")
+    return f"请在 {seconds // 60} 分钟内于此聊天确认{verb}：\n<code>{cmd}</code>"
+
+
+async def _remove_delete_prompt(message, change):
+    global pending
+    await asyncio.sleep(max(0, change.expires - time.monotonic()))
+    if pending is change:
+        pending = None
+    # 只撤掉显示确认码的那条消息，不在超时时操作数据库。
+    with suppress(Exception):
+        await message.delete()
 
 
 @listener(
@@ -249,6 +265,7 @@ async def pgmdb(message: Message):
     # Modify 也会注册 sudo 入口。由账号自己发出之外的消息一律静默忽略。
     if not message.out or message.fwd_from is not None or not message.sender_id:
         return
+    delete_prompt = None
     try:
         me = await message.client.get_me()
         if me is None or message.sender_id != me.id:
@@ -256,6 +273,7 @@ async def pgmdb(message: Message):
         saved = message.is_private and message.chat_id == me.id
         args = " ".join(message.parameter or []).strip().split(maxsplit=2)
         action = args[0].lower() if args else ""
+        command = "-" + alias_command("pgmdb")
         if action in ("show", "edit") and not saved:
             return await message.edit("这个命令只允许在收藏夹使用。")
         if action == "list":
@@ -272,13 +290,19 @@ async def pgmdb(message: Message):
             value = "[已隐藏]" if SECRET_NAME.search(key) else _display(current)
             return await _send_quote(message, key, value, edit_first=True)
         elif action in ("edit", "del") and len(args) >= 2:
-            body = _mutate(action, args[1], args[2] if len(args) == 3 else "", message.chat_id, me.id)
+            previous = pending
+            body = _mutate(
+                action, args[1], args[2] if len(args) == 3 else "", message.chat_id, me.id, command,
+            )
+            if action == "del" and pending is not None and pending is not previous:
+                delete_prompt = pending
         else:
+            cmd = html.escape(command)
             body = (
-                "<code>-pgmdb list [键名前缀]</code>：列全部匹配键名，结果只进收藏夹\n"
-                "<code>-pgmdb show &lt;键名&gt;</code>：在收藏夹查看单项\n"
-                "<code>-pgmdb edit &lt;键名&gt; &lt;JSON&gt;</code>：在收藏夹修改\n"
-                "<code>-pgmdb del &lt;键名&gt;</code>：删除单项\n"
+                f"<code>{cmd} list [键名前缀]</code>：列全部匹配键名，结果只进收藏夹\n"
+                f"<code>{cmd} show &lt;键名&gt;</code>：在收藏夹查看单项\n"
+                f"<code>{cmd} edit &lt;键名&gt; &lt;JSON&gt;</code>：在收藏夹修改\n"
+                f"<code>{cmd} del &lt;键名&gt;</code>：删除单项\n"
                 "修改和删除需二次确认。请勿把密钥粘到 Telegram。"
             )
     except InputError as exc:
@@ -290,3 +314,7 @@ async def pgmdb(message: Message):
     except Exception:
         # 不让上游诊断把包含编辑值的原始命令带进日志。
         return
+    if delete_prompt is not None:
+        task = asyncio.create_task(_remove_delete_prompt(message, delete_prompt))
+        prompt_tasks.add(task)
+        task.add_done_callback(prompt_tasks.discard)
