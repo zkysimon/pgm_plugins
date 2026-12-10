@@ -222,10 +222,10 @@
     },
     {
       "name": "pgm_openai",
-      "version": 1.02,
+      "version": 1.03,
       "section": "utility",
       "maintainer": "zkysimon",
-      "size": "93309 B",
+      "size": "93253 B",
       "supported": true,
       "des": "OpenAI 兼容对话与生图",
       "des-short": "OpenAI 兼容对话与生图",

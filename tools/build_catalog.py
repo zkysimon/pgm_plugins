@@ -31,7 +31,7 @@ PLUGINS = {
     "newspaper": (1.06, "media", "生成群聊复古报纸"),
     "note": (1.02, "utility", "保存、删除和读取笔记"),
     "pgmdb": (1.05, "utility", "查看并管理 PagerMaid SQLite 键值"),
-    "pgm_openai": (1.02, "utility", "OpenAI 兼容对话与生图"),
+    "pgm_openai": (1.03, "utility", "OpenAI 兼容对话与生图"),
     "pmcaptcha": (1.02, "admin", "私聊入群验证管理"),
     "qr": (1.02, "utility", "生成或解码二维码"),
     "quote": (1.02, "media", "把对话渲染成贴纸"),
