@@ -14,12 +14,14 @@ import tempfile
 import time
 from dataclasses import dataclass
 
+from telethon.tl.types import MessageEntityBlockquote
+
 from pagermaid.config import DATA_PATH
 from pagermaid.enums import Message
 from pagermaid.listener import listener
 from pagermaid.services import sqlite
 
-PAGE_SIZE = 20
+MESSAGE_LIMIT = 4000
 CONFIRM_SECONDS = 120
 MAX_JSON = 3000
 MAX_SNAPSHOT = 8 * 1024 * 1024
@@ -145,28 +147,57 @@ def _display(value):
     rendered = json.dumps(_safe_json(value, hide=True), ensure_ascii=False, indent=2)
     if len(rendered) > MAX_JSON:
         rendered = rendered[:MAX_JSON] + "\n…（其余省略）"
-    return html.escape(rendered)
+    return re.sub(r"[\ud800-\udfff]", lambda m: f"\\u{ord(m[0]):04x}", rendered)
 
 
-def _list_keys(args):
-    if len(args) > 2:
-        raise InputError("用法：-pgmdb list [页码] [键名前缀]")
-    first = args[0] if args else "1"
-    if len(args) == 1 and not first.isdecimal():
-        page, prefix = 1, first
-    else:
-        if not re.fullmatch(r"[0-9]{1,8}", first) or int(first) == 0:
-            raise InputError("页码须为正整数。")
-        page, prefix = int(first), args[1] if len(args) == 2 else ""
+def _list_keys(prefix):
     entries = sorted(key for key in sqlite.keys() if isinstance(key, str) and key.startswith(prefix))
-    pages = max(1, (len(entries) + PAGE_SIZE - 1) // PAGE_SIZE)
-    if page > pages:
-        raise InputError(f"只有 {pages} 页。")
-    chunk = entries[(page - 1) * PAGE_SIZE:page * PAGE_SIZE]
-    return f"键名（{page}/{pages} 页） · {len(entries)} 项\n" + (
-        "\n".join(f"<code>{html.escape(key[:KEY_LIMIT])}</code>" for key in chunk)
-        if chunk else "没有匹配的键。"
-    )
+    lines = [json.dumps(key, ensure_ascii=False)
+             if any(ord(ch) < 32 or ord(ch) == 127 for ch in key) else key
+             for key in entries]
+    return f"键名 · {len(entries)} 项", "\n".join(lines) or "没有匹配的键。"
+
+
+def _utf16(value):
+    return len(value.encode("utf-16-le")) // 2
+
+
+def _quote_parts(title, content):
+    """只在超过 Telegram 消息长度时拆分，优先在整行末尾断开。"""
+    heading = title + "\n"
+    start = 0
+    while start < len(content):
+        bound = MESSAGE_LIMIT - _utf16(heading)
+        stop, used = start, 0
+        last_break = start
+        while stop < len(content):
+            char = content[stop]
+            size = 2 if ord(char) > 0xffff else 1
+            if used + size > bound:
+                break
+            used += size
+            if char == "\n" and stop > start:
+                last_break = stop
+            stop += 1
+        if stop < len(content) and content[stop] != "\n" and last_break > start:
+            stop = last_break
+        body = content[start:stop]
+        start = stop + (stop < len(content) and content[stop] == "\n")
+        entities = [MessageEntityBlockquote(
+            offset=_utf16(heading), length=_utf16(body), collapsed=True,
+        )]
+        yield heading + body, entities
+        heading = ""
+
+
+async def _send_quote(message, title, content, *, edit_first):
+    for body, entities in _quote_parts(title, content):
+        options = {"formatting_entities": entities, "link_preview": False}
+        if edit_first:
+            await message.edit(body, **options)
+            edit_first = False
+        else:
+            await message.client.send_message("me", body, **options)
 
 
 def _mutate(action, key, raw, chat_id, account_id):
@@ -241,20 +272,21 @@ async def pgmdb(message: Message):
         if action in ("show", "edit") and not saved:
             return await message.edit("这个命令只允许在收藏夹使用。")
         if action == "list":
-            body = _list_keys(" ".join(args[1:]).split())
-            if not saved:
-                await message.client.send_message("me", body, parse_mode="html", link_preview=False)
-                body = "键名已发到收藏夹。"
+            title, keys = _list_keys(" ".join(args[1:]))
+            await _send_quote(message, title, keys, edit_first=saved)
+            if saved:
+                return
+            body = "键名已发到收藏夹。"
         elif action == "show" and len(args) == 2:
             key = args[1]
             current = _known_key(key)
             value = "[已隐藏]" if SECRET_NAME.search(key) else _display(current)
-            body = f"<code>{html.escape(key)}</code>\n<pre>{value}</pre>"
+            return await _send_quote(message, key, value, edit_first=True)
         elif action in ("edit", "del") and len(args) >= 2:
             body = _mutate(action, args[1], args[2] if len(args) == 3 else "", message.chat_id, me.id)
         else:
             body = (
-                "<code>-pgmdb list [页码] [键名前缀]</code>：列键名，结果只进收藏夹\n"
+                "<code>-pgmdb list [键名前缀]</code>：列全部匹配键名，结果只进收藏夹\n"
                 "<code>-pgmdb show &lt;键名&gt;</code>：在收藏夹查看单项\n"
                 "<code>-pgmdb edit &lt;键名&gt; &lt;JSON&gt;</code>：在收藏夹修改\n"
                 "<code>-pgmdb del &lt;键名&gt;</code>：删除单项\n"
