@@ -351,7 +351,7 @@ def _parse_issue(content: str, prepared: Prepared) -> dict:
     try:
         data = json.loads(content)
     except (ValueError, RecursionError):
-        raise NewspaperError("模型没有返回完整有效的报纸 JSON，请重试或设置 newspaper model。") from None
+        raise NewspaperError(f"模型没有返回完整有效的报纸 JSON，请重试或用 -{alias_command('newspaper')} model 设置。") from None
     if not isinstance(data, dict):
         raise NewspaperError("模型返回格式错误：报纸内容应为 JSON 对象。")
     records = {record["id"]: record for record in prepared.records}
@@ -1183,7 +1183,7 @@ async def _schedule_command(message: Message, args: list[str]):
     if action == "status" and len(args) <= 1:
         return await _edit(message, (
             "🗞 <b>当前定时计划</b>\n" + _schedule_text(plan, tz, tz_label) if plan else
-            "🗞 当前聊天/话题尚无计划。用 <code>,newspaper schedule 23:00 today</code> 设置。"
+            f"🗞 当前聊天/话题尚无计划。用 <code>-{html.escape(alias_command('newspaper'))} schedule 23:00 today</code> 设置。"
         ))
     if action in ("pause", "resume", "off", "delete") and len(args) == 1:
         if not plan:
@@ -1205,7 +1205,7 @@ async def _schedule_command(message: Message, args: list[str]):
         _delete_later(message)
         return
     if not 1 <= len(args) <= 2:
-        raise NewspaperError("用法：newspaper schedule HH:MM [today/yesterday/2h/300]，或 status/list/pause/resume/off。")
+        raise NewspaperError(f"用法：-{alias_command('newspaper')} schedule HH:MM [today/yesterday/2h/300]，或 status/list/pause/resume/off。")
     clock = _clock(args[0])
     selected = args[1].lower() if len(args) == 2 else "today"
     selected_range = _parse_range([selected], _now(), tz)
@@ -1249,7 +1249,7 @@ async def _help(message: Message):
         "时区、报头和模型设置为全局配置。\n"
         f"每个聊天/话题一份每日计划，最多 {MAX_SCHEDULES} 份；每 30 秒检查，到点开始生成，PagerMaid 需在线。重启自动恢复，离线错过 1 小时内补发，"
         "超过则跳过；失败本期不重试，可查看 schedule 状态。设置成功提示 5 秒后自动删除。修改时区会重算所有计划的下一次时间。\n\n"
-        f"复用 <code>-{openai} set_api_key</code>、<code>set_base_url</code> 和 <code>model set chat</code> 配置。"
+        f"复用 <code>-{openai} set_api_key</code>、<code>-{openai} set_base_url</code> 和 <code>-{openai} model set chat</code> 配置。"
         "执行出刊会将选定的消息文字和媒体元数据发送至该模型服务，统计和图片排版在本地完成。\n"
         "中文字体优先使用系统字体，缺失时自动下载思源宋体到 data/newspaper/fonts。"
     ))
@@ -1284,7 +1284,7 @@ async def _configure(message: Message, args: list[str]):
         if not 1 <= len(value) <= 12:
             raise NewspaperError("报头须为 1～12 个字符。")
     elif len(args) != 2 or len(value) > 200:
-        raise NewspaperError("用法：newspaper model <模型名/reset>，模型名不超过 200 字符。")
+        raise NewspaperError(f"用法：-{alias_command('newspaper')} model <模型名/reset>，模型名不超过 200 字符。")
     sqlite[key] = value
     await _edit(message, f"✅ {action} 已设置为 <code>{html.escape(value)}</code>。")
 
@@ -1317,14 +1317,15 @@ async def newspaper(message: Message):
                 f"模型：<code>{html.escape(_model())}</code>\nAPI 密钥：{key_status}\n时区：{tz_label}\n"
                 f"最多 {MAX_MESSAGES} 条 / 7 天；输入上限 {MAX_INPUT_CHARS} 个 JSON 字符\n"
                 "输出：仅一张图片（不附文件、说明或链接）；字体自动查找/下载。\n"
-                f"已保存 {len(_load_schedules())} 个定时计划，使用 schedule 查看当前计划、schedule list 查看全部。"
+                f"已保存 {len(_load_schedules())} 个定时计划。可用 <code>-{html.escape(alias_command('newspaper'))} schedule status</code> 查看当前计划、"
+                f"<code>-{html.escape(alias_command('newspaper'))} schedule list</code> 查看全部。"
             ))
         demo = action == "demo" and len(args) == 1
         selection = None if demo else _parse_range(args, message.date, tz)
         api_key = _setting(OPENAI_PREFIX + "api_key")
         if not demo and not api_key:
             command = alias_command("openai")
-            raise NewspaperError(f"未配置模型 API 密钥，请先用 -{command} set_api_key 配置；也可先运行 -newspaper demo 看样刊。")
+            raise NewspaperError(f"未配置模型 API 密钥，请先用 -{command} set_api_key 配置；也可先运行 -{alias_command('newspaper')} demo 看样刊。")
         chat = await message.get_chat()
         if chat is None:
             raise NewspaperError("无法确定当前聊天。")

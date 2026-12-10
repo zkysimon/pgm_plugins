@@ -5,7 +5,7 @@ from io import BytesIO
 
 from pagermaid.listener import listener
 from pagermaid.enums import Message
-from pagermaid.utils import pip_install
+from pagermaid.utils import pip_install, alias_command
 
 # 使用 try...except ImportError 的方式安装依赖
 try:
@@ -99,8 +99,8 @@ async def qr_code_manager(message: Message):
     # 4. 如果没有任何有效输入，显示帮助信息
     await message.edit(
         "ℹ️ <b>QR 工具使用方法:</b>\n\n"
-        "• <code>-qr &lt;文本&gt;</code>\n  (将文本转为二维码)\n\n"
-        "• 回复文本消息使用 <code>-qr</code>\n  (将消息内容转为二维码)\n\n"
-        "• 回复图片/贴纸使用 <code>-qr</code>\n  (解码图中的二维码)",
+        f"• <code>-{html.escape(alias_command('qr'))} &lt;文本&gt;</code>\n  (将文本转为二维码)\n\n"
+        f"• 回复文本消息使用 <code>-{html.escape(alias_command('qr'))}</code>\n  (将消息内容转为二维码)\n\n"
+        f"• 回复图片/贴纸使用 <code>-{html.escape(alias_command('qr'))}</code>\n  (解码图中的二维码)",
         parse_mode='html'
     )

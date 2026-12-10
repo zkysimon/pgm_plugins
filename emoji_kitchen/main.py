@@ -6,7 +6,7 @@ from typing import Tuple, Optional
 
 from pagermaid.listener import listener
 from pagermaid.enums import Message
-from pagermaid.utils import pip_install
+from pagermaid.utils import pip_install, alias_command
 
 # 确保依赖已安装
 try:
@@ -86,8 +86,8 @@ async def emoji_kitchen(message: Message):
     if not text:
         return await message.edit(
             "ℹ️ <b>Emoji Kitchen 用法:</b>\n\n"
-            "• <code>-emoji_kitchen 😂😍</code>\n"
-            "• <code>-emoji_kitchen 😂 😍</code>\n\n"
+            f"• <code>-{html.escape(alias_command('emoji_kitchen'))} 😂😍</code>\n"
+            f"• <code>-{html.escape(alias_command('emoji_kitchen'))} 😂 😍</code>\n\n"
             "请提供两个表情符号。",
             parse_mode='html'
         )

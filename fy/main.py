@@ -7,7 +7,7 @@ from json.decoder import JSONDecodeError
 from pagermaid.listener import listener
 from pagermaid.enums import Message
 from pagermaid.services import sqlite
-from pagermaid.utils import logs, pip_install
+from pagermaid.utils import logs, pip_install, alias_command
 
 try:
     import httpx
@@ -257,8 +257,8 @@ async def handle_fy_command(message: Message):
         if len(args) == 1:
             await message.edit(
                 f"当前翻译模型: <code>{html.escape(_get_model())}</code>\n"
-                f"使用 <code>-fy model &lt;模型名&gt;</code> 设置，"
-                f"<code>-fy model reset</code> 恢复默认。",
+                f"使用 <code>-{html.escape(alias_command('fy'))} model &lt;模型名&gt;</code> 设置，"
+                f"<code>-{html.escape(alias_command('fy'))} model reset</code> 恢复默认。",
                 parse_mode='html',
             )
             return

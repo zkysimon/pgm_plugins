@@ -8,7 +8,7 @@ from io import BytesIO
 
 from pagermaid.listener import listener
 from pagermaid.enums import Message
-from pagermaid.utils import pip_install
+from pagermaid.utils import pip_install, alias_command
 
 # 确保 aiohttp 依赖已安装
 try:
@@ -46,7 +46,7 @@ async def run_command(command: list) -> bytes:
 @listener(command="st",
           need_admin=True,
           description="使用 Speedtest CLI 进行网络速度测试。",
-          parameters="[无参数] -> 开始测速\n-st list -> 获取服务器列表\n-st <服务器ID> -> 使用指定服务器测速")
+          parameters=f"[无参数] -> 开始测速\n-{alias_command('st')} list -> 获取服务器列表\n-{alias_command('st')} <服务器ID> -> 使用指定服务器测速")
 async def speedtest(message: Message):
     """使用 Ookla Speedtest CLI 进行网络速度测试"""
     await message.edit("⏳ 正在初始化测速环境...")

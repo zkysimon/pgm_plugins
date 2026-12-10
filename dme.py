@@ -5,6 +5,7 @@ import io
 import random
 
 from pagermaid.listener import listener
+from pagermaid.utils import alias_command
 from pagermaid.enums import Message
 
 from telethon import types
@@ -400,7 +401,7 @@ async def dme(message: Message):
         if count <= 0:
             return await message.edit("❌ 数量必须是正整数。")
     except (ValueError, IndexError):
-        return await message.edit("❌ 参数错误。用法：dme <数量> [-f]")
+        return await message.edit(f"❌ 参数错误。用法：-{alias_command('dme')} <数量> [-f]")
 
     if count > FORCE_THRESHOLD and not force:
         return await message.edit(

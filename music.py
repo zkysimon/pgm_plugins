@@ -37,7 +37,7 @@ from telethon.tl.types import DocumentAttributeAudio
 from pagermaid.enums import AsyncClient, Message
 from pagermaid.listener import listener
 from pagermaid.services import bot, sqlite as db
-from pagermaid.utils import pip_install
+from pagermaid.utils import pip_install, alias_command
 
 # --------------------------------------------------------------------- 常量
 
@@ -113,7 +113,7 @@ class SourceError(RuntimeError):
 
 
 YT_HINT = (
-    "排查：发一句 <code>-music diag</code>，它会把代理、yt-dlp、ffmpeg、"
+    "排查：发一句 <code>{command} diag</code>，它会把代理、yt-dlp、ffmpeg、"
     "真实搜索每一步的结果列出来。"
 )
 
@@ -640,7 +640,7 @@ def _list_text(keyword: str, items: list[dict]) -> str:
             f'{html.escape(item.get("title") or "未知")}</a>\n'
             f'    {_fmt_duration(item.get("duration"))} · {html.escape(item.get("channel") or "")}'
         )
-    lines.extend(["", "发送 <code>-music 序号</code> 下载其中一首（10 分钟内有效）"])
+    lines.extend(["", f"发送 <code>-{html.escape(alias_command('music'))} 序号</code> 下载其中一首（10 分钟内有效）"])
     return "\n".join(lines)
 
 
@@ -654,9 +654,9 @@ async def _search(keyword: str) -> list[dict]:
             None, _yt_search_sync, keyword, SEARCH_LIMIT, proxy_of()
         )
     except Exception as exc:
-        raise SourceError(f"YouTube 搜索失败：{exc}", YT_HINT) from exc
+        raise SourceError(f"YouTube 搜索失败：{exc}", YT_HINT.format(command="-" + html.escape(alias_command("music")))) from exc
     if not items:
-        raise SourceError("YouTube 没有搜到结果", YT_HINT)
+        raise SourceError("YouTube 没有搜到结果", YT_HINT.format(command="-" + html.escape(alias_command("music"))))
     return items
 
 
@@ -775,25 +775,29 @@ async def _send(message: Message, meta: dict) -> None:
 
 HELP = (
     "**music**\n\n"
-    "`-music <歌名>` 搜索并发送（YouTube 音源，付费/独家歌曲也能拿到原唱）\n"
-    "`-music l <歌名>` 只列候选\n"
-    "`-music <序号>` 下载上一次搜索的第 N 个候选\n"
-    "`-music diag` 链路自检（代理 / yt-dlp / ffmpeg / 真实搜索）\n"
-    "`-music set proxy [值]` 改代理，不带值即恢复默认\n"
-    "`-music cfg` 看配置 · `-music clean` 清缓存"
+    "`{command} <歌名>` 搜索并发送（YouTube 音源，付费/独家歌曲也能拿到原唱）\n"
+    "`{command} l <歌名>` 只列候选\n"
+    "`{command} <序号>` 下载上一次搜索的第 N 个候选\n"
+    "`{command} diag` 链路自检（代理 / yt-dlp / ffmpeg / 真实搜索）\n"
+    "`{command} set proxy [值]` 改代理，不带值即恢复默认\n"
+    "`{command} cfg` 看配置 · `{command} clean` 清缓存"
 )
+
+
+def _help_text():
+    return HELP.format(command="-" + alias_command("music"))
 
 
 @listener(
     command="music",
-    description="搜索歌曲并把音频直接发到聊天。\n\n" + HELP,
+    description="搜索歌曲并把音频直接发到聊天。\n\n" + _help_text(),
     parameters="<歌名> | l <歌名> | <序号> | diag | set proxy [值] | cfg | clean",
     diagnostics=False,
 )
 async def music(message: Message, client: AsyncClient):
     arguments = (message.arguments or "").strip()
     if not arguments:
-        return await message.edit(HELP, parse_mode="md")
+        return await message.edit(_help_text(), parse_mode="md")
 
     parts = arguments.split(" ", 1)
     head, rest = parts[0], (parts[1].strip() if len(parts) > 1 else "")
@@ -836,7 +840,7 @@ async def music(message: Message, client: AsyncClient):
         items = entry.get("items") or []
         index = int(head) - 1
         if not items:
-            return await message.edit("没有缓存的搜索结果，请先 `-music l <歌名>`。", parse_mode="md")
+            return await message.edit(f"没有缓存的搜索结果，请先 `-{alias_command('music')} l <歌名>`。", parse_mode="md")
         if index < 0 or index >= len(items):
             return await message.edit(f"序号超出范围，请输入 1 到 {len(items)}。", parse_mode="md")
         item = items[index]
@@ -845,7 +849,7 @@ async def music(message: Message, client: AsyncClient):
     else:
         if head == "l":
             if not rest:
-                return await message.edit(HELP, parse_mode="md")
+                return await message.edit(_help_text(), parse_mode="md")
             keyword = rest
         else:
             keyword = arguments

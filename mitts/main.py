@@ -14,7 +14,7 @@ import tempfile
 from pagermaid.enums import Message
 from pagermaid.listener import listener
 from pagermaid.services import sqlite
-from pagermaid.utils import pip_install
+from pagermaid.utils import pip_install, alias_command
 
 try:
     import httpx
@@ -109,7 +109,7 @@ async def _synthesize(message: Message, config: dict, text: str) -> str | None:
     api_key = config.get("api_key", "").strip()
     if not api_key:
         await message.edit(
-            "❌ 未设置 MiMo API Key。\n使用 <code>,-mitts setkey &lt;key&gt;</code> 设置，"
+            f"❌ 未设置 MiMo API Key。\n使用 <code>-{html.escape(alias_command('mitts'))} setkey &lt;key&gt;</code> 设置，"
             "在 https://platform.xiaomimimo.com/console 获取。",
             parse_mode="html",
         )
@@ -314,7 +314,7 @@ async def mitts(msg: Message):
                 text = opt.strip() + replied_msg.text
             else:
                 return await msg.edit(
-                    "❌ 仅填写标签时，需回复一条消息以朗读其内容。\n参考 <code>,-help mitts</code>",
+                    f"❌ 仅填写标签时，需回复一条消息以朗读其内容。\n参考 <code>-{html.escape(alias_command('help'))} {html.escape(alias_command('mitts'))}</code>",
                     parse_mode="html",
                 )
         else:
@@ -326,7 +326,7 @@ async def mitts(msg: Message):
 
             if not text:
                 return await msg.edit(
-                    "❌ <b>用法</b>\n请提供文本或回复一条消息。\n参考 <code>,-help mitts</code>",
+                    f"❌ <b>用法</b>\n请提供文本或回复一条消息。\n参考 <code>-{html.escape(alias_command('help'))} {html.escape(alias_command('mitts'))}</code>",
                     parse_mode="html",
                 )
 

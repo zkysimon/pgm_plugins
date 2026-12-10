@@ -4,7 +4,7 @@ import html
 from pagermaid.enums import Message
 from pagermaid.services import sqlite
 from pagermaid.listener import listener
-from pagermaid.utils import pip_install
+from pagermaid.utils import pip_install, alias_command
 
 try:
     import httpx
@@ -59,7 +59,7 @@ async def ddg_mail(message: Message):
         parts = args.split()
 
         if len(parts) < 2:
-            await edit_html(message, "❌ 用法：<code>-ddg login 用户名 [otp]</code>")
+            await edit_html(message, f"❌ 用法：<code>-{html.escape(alias_command('ddg'))} login 用户名 [otp]</code>")
             return
 
         user = parts[1]
@@ -111,7 +111,7 @@ async def ddg_mail(message: Message):
     # ================= 获取邮箱 =================
     token = load_token()
     if not token:
-        await edit_html(message, "❌ 尚未登录，请先使用 <code>-ddg login 用户名</code>")
+        await edit_html(message, f"❌ 尚未登录，请先使用 <code>-{html.escape(alias_command('ddg'))} login 用户名</code>")
         return
 
     try:

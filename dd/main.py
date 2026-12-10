@@ -4,7 +4,7 @@ import time
 
 from pagermaid.listener import listener
 from pagermaid.enums import Message
-from pagermaid.utils import logs
+from pagermaid.utils import logs, alias_command
 from telethon.errors import FloodWaitError
 from telethon.utils import get_peer_id
 
@@ -149,14 +149,14 @@ async def fetch_own_message_ids(
     ignore_edited=True,
     command="dd",
     description="回复某条消息，删除从最新一条自己消息到该消息之间的所有自己消息。",
-    parameters="回复目标消息后发送 -dd",
+    parameters=f"回复目标消息后发送 -{alias_command('dd')}",
 )
 async def delete_down(message: Message):
     """回复某消息，删除从最新自己消息到该消息之间所有自己的消息。"""
 
     target_id = _real_reply_id(message)
     if not target_id:
-        return await message.edit("❌ 请回复一条目标消息后使用 `-dd`。")
+        return await message.edit(f"❌ 请回复一条目标消息后使用 `-{alias_command('dd')}`。")
 
     # 跨会话回复（如频道评论）里的 msg_id 属于另一个会话，直接拒绝，避免误删
     reply_peer = getattr(getattr(message, "reply_to", None), "reply_to_peer_id", None)

@@ -31,6 +31,7 @@ from telethon.errors import FloodWaitError
 
 from pagermaid.enums import Message
 from pagermaid.listener import listener
+from pagermaid.utils import alias_command
 from pagermaid.services import sqlite
 
 logger = logging.getLogger(__name__)
@@ -63,12 +64,12 @@ _SUBCOMMANDS = ("setname", "setrate", "setvolume", "list")
 
 _USAGE = (
     "❌ <b>使用方法</b>\n"
-    "<code>-mtts &lt;文本&gt;</code> 或回复一条消息\n"
-    "<code>-mtts list &lt;关键字&gt;</code> 搜索音色\n"
-    "<code>-mtts setname &lt;ShortName&gt;</code> 设置音色\n"
-    "<code>-mtts setrate &lt;+n%/ -n%&gt;</code> 设置语速\n"
-    "<code>-mtts setvolume &lt;+n%/-n%&gt;</code> 设置音量\n"
-    "<code>-mtts reset</code> 恢复默认"
+    "<code>{command} &lt;文本&gt;</code> 或回复一条消息\n"
+    "<code>{command} list &lt;关键字&gt;</code> 搜索音色\n"
+    "<code>{command} setname &lt;ShortName&gt;</code> 设置音色\n"
+    "<code>{command} setrate &lt;+n%/ -n%&gt;</code> 设置语速\n"
+    "<code>{command} setvolume &lt;+n%/-n%&gt;</code> 设置音量\n"
+    "<code>{command} reset</code> 恢复默认"
 )
 
 
@@ -315,11 +316,11 @@ async def _synthesize(module, text: str, config: dict, mp3_path: str) -> None:
     command="mtts",
     description="微软 Edge TTS 文本转语音",
     parameters="<文本内容>\n"
-               "-mtts setname <语音名称>\n"
-               "-mtts setrate <+n%/-n%>\n"
-               "-mtts setvolume <+n%/-n%>\n"
-               "-mtts list <语言代码>\n"
-               "-mtts reset",
+               f"-{alias_command('mtts')} setname <语音名称>\n"
+               f"-{alias_command('mtts')} setrate <+n%/-n%>\n"
+               f"-{alias_command('mtts')} setvolume <+n%/-n%>\n"
+               f"-{alias_command('mtts')} list <语言代码>\n"
+               f"-{alias_command('mtts')} reset",
 )
 async def mtts(msg: Message):
     """mtts 主函数。"""
@@ -353,7 +354,7 @@ async def _handle(msg: Message) -> None:
     if head_lower in ("setname", "setrate", "setvolume"):
         if not tail:
             label = {"setname": "音色名称", "setrate": "语速", "setvolume": "音量"}[head_lower]
-            return await msg.edit(f"❌ 请提供{label}，例如 <code>-mtts {head_lower} "
+            return await msg.edit(f"❌ 请提供{label}，例如 <code>-{html.escape(alias_command('mtts'))} {head_lower} "
                                    f"{'+50%' if head_lower != 'setname' else 'zh-CN-XiaoxiaoNeural'}</code>",
                                    parse_mode="html")
 
@@ -388,7 +389,7 @@ async def _handle(msg: Message) -> None:
     if head_lower == "list":
         if not tail:
             return await msg.edit(
-                "❌ 请提供关键字，例如 <code>-mtts list zh-CN</code>", parse_mode="html")
+                f"❌ 请提供关键字，例如 <code>-{html.escape(alias_command('mtts'))} list zh-CN</code>", parse_mode="html")
         await msg.edit(f"正在查找包含 <code>{html.escape(tail)}</code> 的音色...", parse_mode="html")
         module, error = await ensure_edge_tts()
         if module is None:
@@ -405,7 +406,7 @@ async def _handle(msg: Message) -> None:
     text = arguments or (replied_msg.text if replied_msg and replied_msg.text else "")
     text = text.strip()
     if not text:
-        return await msg.edit(_USAGE, parse_mode="html")
+        return await msg.edit(_USAGE.format(command="-" + html.escape(alias_command("mtts"))), parse_mode="html")
     if len(text) > _MAX_TEXT:
         text = text[:_MAX_TEXT]
 

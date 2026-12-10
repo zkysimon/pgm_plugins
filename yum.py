@@ -9,7 +9,7 @@ from typing import Dict, List, Optional, Tuple
 
 from pagermaid.listener import listener
 from pagermaid.enums import Message
-from pagermaid.utils import safe_remove
+from pagermaid.utils import safe_remove, alias_command
 from pagermaid.common.reload import reload_all
 from pagermaid.services import sqlite
 
@@ -215,23 +215,24 @@ async def yum_manager(message: Message):
     cmd = parts[0].lower()
     args = parts[1:]
     client = message.client
+    command = "-" + html.escape(alias_command("yum"))
 
-    await message.edit(f"⚙️ 正在处理 `yum {cmd}` 命令...", parse_mode='html')
+    await message.edit(f"⚙️ 正在处理 <code>{command} {html.escape(cmd)}</code> 命令...", parse_mode='html')
 
     try:
         if cmd == "help":
             help_text = (
                 "<b>PagerMaid 插件仓库管理器 (Yum)</b>\n\n"
                 "<b>核心命令:</b>\n"
-                "• <code>-yum install &lt;插件名&gt;</code> - 安装或更新插件。\n"
-                "• <code>-yum update</code> - 检查并更新所有已安装插件。\n"
-                "• <code>-yum remove &lt;插件名&gt;</code> - 卸载插件。\n"
-                "• <code>-yum search &lt;关键词&gt;</code> - 搜索可用插件。\n\n"
+                f"• <code>{command} install &lt;插件名&gt;</code> - 安装或更新插件。\n"
+                f"• <code>{command} update</code> - 检查并更新所有已安装插件。\n"
+                f"• <code>{command} remove &lt;插件名&gt;</code> - 卸载插件。\n"
+                f"• <code>{command} search &lt;关键词&gt;</code> - 搜索可用插件。\n\n"
                 "<b>源管理:</b>\n"
-                "• <code>-yum set &lt;链接&gt;</code> - 添加插件源。\n"
-                "• <code>-yum list</code> - 显示所有源。\n"
-                "• <code>-yum del &lt;序号|all&gt;</code> - 删除源。\n"
-                "• <code>-yum export</code>/<code>import</code> - 导入/导出源。"
+                f"• <code>{command} set &lt;链接&gt;</code> - 添加插件源。\n"
+                f"• <code>{command} list</code> - 显示所有源。\n"
+                f"• <code>{command} del &lt;序号|all&gt;</code> - 删除源。\n"
+                f"• <code>{command} export</code>/<code>{command} import &lt;代码&gt;</code> - 导出/导入源。"
             )
             await message.edit(help_text, parse_mode='html', link_preview=False)
 
@@ -444,7 +445,7 @@ async def yum_manager(message: Message):
         elif cmd == "export":
             code = base64.b64encode(json.dumps(load_channels()).encode('utf-8')).decode('utf-8')
             await message.edit(
-                f"<b>📢 PagerMaid Yum 源配置:</b>\n\n<code>{code}</code>\n\n<i>对方可使用 `-yum import <代码>` 导入。</i>",
+                f"<b>📢 PagerMaid Yum 源配置:</b>\n\n<code>{code}</code>\n\n<i>对方可用自己的 Yum 命令加 <code>import</code> 和上面的代码导入。</i>",
                 parse_mode='html')
 
         elif cmd == "import":
@@ -462,7 +463,7 @@ async def yum_manager(message: Message):
                 await message.edit(f"❌ 导入失败: <code>{html.escape(str(e))}</code>", parse_mode='html')
 
         else:
-            await message.edit(f"❌ 未知子命令: <code>{cmd}</code>。请使用 <code>-yum help</code> 查看帮助。",
+            await message.edit(f"❌ 未知子命令: <code>{html.escape(cmd)}</code>。请使用 <code>{command} help</code> 查看帮助。",
                                parse_mode='html')
 
     except Exception as e:

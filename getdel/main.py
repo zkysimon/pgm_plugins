@@ -4,6 +4,7 @@ from asyncio import sleep
 import html
 
 from pagermaid.listener import listener
+from pagermaid.utils import alias_command
 from pagermaid.enums import Message
 
 # 导入 Telethon 的相关错误类型和底层函数
@@ -78,7 +79,7 @@ async def get_del(message: Message):
                 parse_mode='html')
         else:
             await message.edit(
-                f"ℹ️ <b>统计完毕</b>\n\n此群组的死号数量为: <code>{member_count}</code>。\n如需清理，请使用 <code>-getdel clean</code> 命令。",
+                f"ℹ️ <b>统计完毕</b>\n\n此群组的死号数量为: <code>{member_count}</code>。\n如需清理，请使用 <code>-{html.escape(alias_command('getdel'))} clean</code> 命令。",
                 parse_mode='html')
 
     except ChatAdminRequiredError:

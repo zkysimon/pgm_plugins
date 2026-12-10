@@ -7,7 +7,7 @@ from pagermaid.services import scheduler
 from pagermaid.hook import Hook
 from pagermaid.listener import listener
 from pagermaid.config import Config
-from pagermaid.utils import pip_install
+from pagermaid.utils import pip_install, alias_command
 
 # 使用 try...except ImportError 的方式安装依赖
 try:
@@ -25,7 +25,7 @@ class Rate:
                 "des": "Currency exchange rate plugin.",
                 "arg": "[from] [to] [amount]",
                 "help": "<b>Currency Exchange Rate Plugin</b>\n\n"
-                        "<b>Usage:</b> <code>-rate [from] [to] [amount]</code> (amount is optional)\n\n"
+                        "<b>Usage:</b> <code>{command} [from] [to] [amount]</code> (amount is optional)\n\n"
                         "<b>Available Currencies:</b>\n",
                 "nc": "is not an available currency.\n\n<b>Available Currencies:</b>\n",
                 "notice": "Data is updated daily at 08:00.",
@@ -35,7 +35,7 @@ class Rate:
                 "des": "货币汇率插件",
                 "arg": "[源货币] [目标货币] [数量]",
                 "help": "<b>货币汇率插件</b>\n\n"
-                        "<b>使用方法:</b> <code>-rate [源货币] [目标货币] [数量]</code> (数量可选)\n\n"
+                        "<b>使用方法:</b> <code>{command} [源货币] [目标货币] [数量]</code> (数量可选)\n\n"
                         "<b>支持货币:</b>\n",
                 "nc": "不是支持的货币。\n\n<b>支持货币:</b>\n",
                 "notice": "数据每日八点更新。",
@@ -105,14 +105,15 @@ async def rate(message: Message):
 
     if not args:
         # 【代码修正处】移除斜体
-        help_text = (f"{rate_data.lang_rate['help']}"
-                     f"<code>{', '.join(rate_data.currencies)}</code>\n\n"
+        command = "-" + html.escape(alias_command("rate"))
+        help_text = (rate_data.lang_rate["help"].format(command=command)
+                     + f"<code>{', '.join(rate_data.currencies)}</code>\n\n"
                      f"{rate_data.lang_rate['notice']}")
         await message.edit(help_text, parse_mode='html')
         return
 
     if len(args) not in [2, 3]:
-        return await message.edit("❌ **参数错误**\n请提供2个或3个参数，例如: `-rate USD CNY 100`")
+        return await message.edit(f"❌ **参数错误**\n请提供2个或3个参数，例如: `-{alias_command('rate')} USD CNY 100`")
 
     from_ = args[0].upper().strip()
     to_ = args[1].upper().strip()

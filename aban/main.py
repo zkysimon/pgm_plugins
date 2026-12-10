@@ -2,7 +2,7 @@
 from pagermaid.listener import listener
 from pagermaid.enums import Message
 from pagermaid.services import sqlite
-from pagermaid.utils import logs
+from pagermaid.utils import logs, alias_command
 from telethon.tl.functions.channels import EditBannedRequest, GetParticipantRequest, DeleteParticipantHistoryRequest
 from telethon.tl.types import ChatBannedRights
 from telethon.utils import get_input_channel, get_input_peer, get_peer_id
@@ -560,26 +560,26 @@ def show_help(command: str) -> str:
         "main": (
             "🛡️ <b>高级封禁管理插件</b>\n\n"
             "<b>可用指令：</b>\n"
-            "• <code>kick</code> - 踢出用户\n"
-            "• <code>ban</code> - 封禁用户\n"
-            "• <code>unban</code> - 解封用户\n"
-            "• <code>mute</code> - 禁言用户\n"
-            "• <code>unmute</code> - 解除禁言\n"
-            "• <code>sb</code> - 批量封禁\n"
-            "• <code>unsb</code> - 批量解封\n"
-            "• <code>refresh</code> - 刷新群组缓存\n"
-            "• <code>cache</code> - 查看缓存状态\n\n"
+            f"• <code>-{html.escape(alias_command('kick'))}</code> - 踢出用户\n"
+            f"• <code>-{html.escape(alias_command('ban'))}</code> - 封禁用户\n"
+            f"• <code>-{html.escape(alias_command('unban'))}</code> - 解封用户\n"
+            f"• <code>-{html.escape(alias_command('mute'))}</code> - 禁言用户\n"
+            f"• <code>-{html.escape(alias_command('unmute'))}</code> - 解除禁言\n"
+            f"• <code>-{html.escape(alias_command('sb'))}</code> - 批量封禁\n"
+            f"• <code>-{html.escape(alias_command('unsb'))}</code> - 批量解封\n"
+            f"• <code>-{html.escape(alias_command('refresh'))}</code> - 刷新群组缓存\n"
+            f"• <code>-{html.escape(alias_command('cache'))}</code> - 查看缓存状态\n\n"
             "💡 <b>使用方式：</b>\n"
             "支持：回复消息、@用户名、用户ID、群/频道ID（负数）\n"
             "不支持：不带 @ 的用户名"
         ),
-        "sb": "🌐 <b>批量封禁</b>\n\n<b>语法：</b> <code>sb &lt;用户&gt; [原因]</code>\n<b>示例：</b> <code>sb @user 垃圾广告</code>\n\n在你管理的所有群组中封禁指定用户并删除其消息",
-        "unsb": "🌐 <b>批量解封</b>\n\n<b>语法：</b> <code>unsb &lt;用户&gt;</code>\n<b>示例：</b> <code>unsb @user</code>\n\n在你管理的所有群组中解封指定用户",
-        "kick": "🚪 <b>踢出用户</b>\n\n<b>语法：</b> <code>kick &lt;用户&gt; [原因]</code>\n<b>示例：</b> <code>kick @user 刷屏</code>\n\n踢出用户并删除其消息，用户可重新加入",
-        "ban": "🚫 <b>封禁用户</b>\n\n<b>语法：</b> <code>ban &lt;用户&gt; [原因]</code>\n<b>示例：</b> <code>ban @user 广告</code>\n\n永久封禁并删除其消息，需管理员解封",
-        "unban": "🔓 <b>解除封禁</b>\n\n<b>语法：</b> <code>unban &lt;用户&gt;</code>\n<b>示例：</b> <code>unban @user</code>\n\n解除用户封禁状态",
-        "mute": "🤐 <b>禁言用户</b>\n\n<b>语法：</b> <code>mute &lt;用户&gt; [分钟] [原因]</code>\n<b>示例：</b> <code>mute @user 60 刷屏</code>\n\n默认60分钟，最长24小时",
-        "unmute": "🔊 <b>解除禁言</b>\n\n<b>语法：</b> <code>unmute &lt;用户&gt;</code>\n<b>示例：</b> <code>unmute @user</code>\n\n立即解除禁言",
+        "sb": f"🌐 <b>批量封禁</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('sb'))} &lt;用户&gt; [原因]</code>\n<b>示例：</b> <code>-{html.escape(alias_command('sb'))} @user 垃圾广告</code>\n\n在你管理的所有群组中封禁指定用户并删除其消息",
+        "unsb": f"🌐 <b>批量解封</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('unsb'))} &lt;用户&gt;</code>\n<b>示例：</b> <code>-{html.escape(alias_command('unsb'))} @user</code>\n\n在你管理的所有群组中解封指定用户",
+        "kick": f"🚪 <b>踢出用户</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('kick'))} &lt;用户&gt; [原因]</code>\n<b>示例：</b> <code>-{html.escape(alias_command('kick'))} @user 刷屏</code>\n\n踢出用户并删除其消息，用户可重新加入",
+        "ban": f"🚫 <b>封禁用户</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('ban'))} &lt;用户&gt; [原因]</code>\n<b>示例：</b> <code>-{html.escape(alias_command('ban'))} @user 广告</code>\n\n永久封禁并删除其消息，需管理员解封",
+        "unban": f"🔓 <b>解除封禁</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('unban'))} &lt;用户&gt;</code>\n<b>示例：</b> <code>-{html.escape(alias_command('unban'))} @user</code>\n\n解除用户封禁状态",
+        "mute": f"🤐 <b>禁言用户</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('mute'))} &lt;用户&gt; [分钟] [原因]</code>\n<b>示例：</b> <code>-{html.escape(alias_command('mute'))} @user 60 刷屏</code>\n\n默认60分钟，最长24小时",
+        "unmute": f"🔊 <b>解除禁言</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('unmute'))} &lt;用户&gt;</code>\n<b>示例：</b> <code>-{html.escape(alias_command('unmute'))} @user</code>\n\n立即解除禁言",
         "refresh": "🔄 <b>刷新群组缓存</b>\n\n强制重建管理群组缓存",
         "cache": "🗃️ <b>查看缓存状态</b>\n\n显示当前缓存信息",
     }
@@ -722,7 +722,7 @@ async def super_unban(client, message: Message):
     try:
         groups = await get_managed_groups(client)
         if not groups:
-            return await smart_edit(status, "❌ 未找到管理的群组\n\n💡 提示：使用 <code>refresh</code> 命令刷新缓存")
+            return await smart_edit(status, f"❌ 未找到管理的群组\n\n💡 提示：使用 <code>-{html.escape(alias_command('refresh'))}</code> 命令刷新缓存")
 
         user_entity = user or await safe_get_entity(client, uid)
         await smart_edit(
@@ -994,7 +994,7 @@ async def cache_status(client, message: Message):
             info = [
                 "🗃️ <b>缓存状态</b>",
                 "📊 缓存为空（尚未建立）",
-                "💡 使用 <code>refresh</code> 建立缓存",
+                f"💡 使用 <code>-{html.escape(alias_command('refresh'))}</code> 建立缓存",
             ]
         await smart_edit(message, "\n".join(info), 30)
     except Exception as e:

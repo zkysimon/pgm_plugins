@@ -26,7 +26,7 @@ from typing import Optional
 
 from pagermaid.enums import Message
 from pagermaid.listener import listener
-from pagermaid.utils import logs, pip_install
+from pagermaid.utils import logs, pip_install, alias_command
 
 try:
     from PIL import Image, ImageChops, ImageDraw, ImageFont
@@ -2945,7 +2945,7 @@ async def quote(message: Message):
     except Exception:
         reply = None
     if reply is None:
-        return await message.edit("❌ 请回复一条消息后再使用 `,q [数量]`。")
+        return await message.edit(f"❌ 请回复一条消息后再使用 `-{alias_command('q')} [数量]`。")
 
     await message.edit("🎨 正在生成对话贴纸…")
     client = message.client

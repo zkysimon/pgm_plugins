@@ -10,7 +10,7 @@ from typing import Optional
 from pagermaid.listener import listener
 from pagermaid.enums import Message
 from pagermaid.services import bot, sqlite
-from pagermaid.utils import safe_remove, pip_install
+from pagermaid.utils import safe_remove, pip_install, alias_command
 
 from telethon.tl import types, functions
 
@@ -339,7 +339,7 @@ async def sticker_add(message: Message):
     if not message.parameter:
         pack_name = StickerObject.get_custom_pack()
         text = f"ℹ️ 当前自定义贴纸包: `{pack_name}`" if pack_name else "ℹ️ 未设置自定义贴纸包。"
-        text += "\n\n**用法:**\n- `-s <贴纸包名>`\n- `-s cancel`"
+        text += f"\n\n**用法:**\n- `-{alias_command('s')} <贴纸包名>`\n- `-{alias_command('s')} cancel`"
         return await message.edit(text)
 
     cmd = message.parameter[0]
