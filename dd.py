@@ -22,14 +22,49 @@ FLOODWAIT_MAX = 300
 
 
 def _topic_id(message: Message) -> int | None:
-    """返回消息所在话题 ID；普通群或 General 话题返回 None。"""
+    """已知为话题群：1 是 General，None 是无法确认的话题。"""
     reply = getattr(message, "reply_to", None)
-    if reply is not None and getattr(reply, "forum_topic", False):
-        topic_id = getattr(reply, "reply_to_top_id", None) or getattr(
-            reply, "reply_to_msg_id", None
-        )
-        return topic_id if topic_id and topic_id != 1 else None
-    return None
+    if reply is None:
+        return 1
+    top = getattr(reply, "reply_to_top_id", None)
+    target = getattr(reply, "reply_to_msg_id", None)
+    if getattr(reply, "forum_topic", False):
+        # 直接发到非 General 话题时，只有话题根 ID；
+        # 回复话题内的消息时，top 才是话题根，不是被回复消息的 ID。
+        topic = top if top is not None else target
+        return topic if type(topic) is int and 0 < topic < message.id else None
+    if top is not None or getattr(reply, "reply_to_peer_id", None) is not None:
+        return None
+    return 1
+
+
+async def _scope(message: Message) -> int | None:
+    """0 是普通会话；正数是话题 ID；None 时不执行删除。"""
+    chat = getattr(message, "chat", None)
+    if chat is None or getattr(chat, "min", False):
+        try:
+            chat = await message.get_chat()
+        except Exception:
+            return None
+    if chat is None or getattr(chat, "min", False):
+        return None
+    if getattr(chat, "forum", False) or getattr(chat, "bot_forum_view", False):
+        return _topic_id(message)
+    if getattr(chat, "megagroup", False) and not hasattr(chat, "forum"):
+        return None
+    if getattr(getattr(message, "reply_to", None), "forum_topic", False):
+        return None  # 会话信息与消息头矛盾，不扩大删除范围。
+    return 0
+
+
+def _matches_scope(msg, chat_id: int, scope: int) -> bool:
+    if getattr(msg, "chat_id", None) != chat_id:
+        return False
+    if getattr(msg, "action", None) is not None:
+        return False  # 不碰话题创建消息等服务消息。
+    if scope == 0:
+        return not getattr(getattr(msg, "reply_to", None), "forum_topic", False)
+    return msg.id > scope and _topic_id(msg) == scope
 
 
 def _real_reply_id(message: Message) -> int | None:
@@ -45,19 +80,6 @@ def _real_reply_id(message: Message) -> int | None:
     ) is None:
         return None
     return msg_id
-
-
-async def _is_forum(message: Message) -> bool | None:
-    """返回话题群状态；无法确认时返回 None。"""
-    chat = getattr(message, "chat", None)
-    if chat is None:
-        try:
-            chat = await message.get_chat()
-        except Exception:
-            return None
-    if chat is None or (getattr(chat, "megagroup", False) and not hasattr(chat, "forum")):
-        return None
-    return bool(getattr(chat, "forum", False))
 
 
 async def _safe_edit(message: Message, text: str) -> None:
@@ -103,7 +125,7 @@ async def _delete_batch(client, chat_id: int, message_ids: list):
 
 async def fetch_own_message_ids(
     client, chat_id: int, start_id: int, end_id: int, status: Message = None,
-    topic_id: int | None = None, general_only: bool = False,
+    *, scope: int, own_id: int,
 ) -> list:
     """
     取出 [end_id, start_id) 区间内自己发送的消息 ID，按从新到旧排列。
@@ -113,7 +135,7 @@ async def fetch_own_message_ids(
       同时让迭代在越过目标后立刻停止，不再多扫一批
     - limit 用 ID 跨度做上界：小范围不会触发 Telethon 的 1s/100 条限速，
       大范围则自动限速，避免 FloodWait
-    - topic_id 非空时只扫描该话题，避免把其它话题的消息一起删掉
+    - 话题接口仅缩小扫描范围；本地仍逐条确认话题、会话和发送者
     - 失败时直接抛出，由调用方中止，避免只删掉一半还报"成功"
     """
     message_ids = []
@@ -125,11 +147,15 @@ async def fetch_own_message_ids(
         "min_id": end_id - 1,
         "from_user": "me",
     }
-    if topic_id:
-        kwargs["reply_to"] = topic_id
+    if scope > 1:
+        kwargs["reply_to"] = scope
 
     async for msg in client.iter_messages(chat_id, **kwargs):
-        if general_only and _topic_id(msg) is not None:
+        if (
+            not end_id <= msg.id < start_id
+            or getattr(msg, "sender_id", None) != own_id
+            or not _matches_scope(msg, chat_id, scope)
+        ):
             continue
         message_ids.append(msg.id)
 
@@ -151,7 +177,7 @@ async def fetch_own_message_ids(
     outgoing=True,
     ignore_edited=True,
     command="dd",
-    description="回复作为边界的消息，删除当前会话区间内自己发出的消息。",
+    description="回复作为边界的消息，只删除当前话题（或普通会话）区间内自己发出的消息。",
 )
 async def delete_down(message: Message):
     """回复某消息，删除从最新自己消息到该消息之间所有自己的消息。"""
@@ -174,20 +200,30 @@ async def delete_down(message: Message):
 
     client = message.client
     chat_id = message.chat_id
-    topic_id = _topic_id(message)
-    general_only = False
-    if topic_id is None:
-        forum = await _is_forum(message)
-        if forum is None:
-            return await message.edit("❌ 无法确认当前聊天的话题范围，未执行删除。请稍后重试。")
-        general_only = forum
+    scope = await _scope(message)
+    if scope is None or chat_id is None:
+        return await message.edit("❌ 无法确认当前聊天的话题范围，未执行删除。请稍后重试。")
+    try:
+        me = await client.get_me()
+        if me is None or not me.id:
+            raise ValueError("找不到当前账号")
+    except Exception:
+        return await message.edit("❌ 无法确认当前账号，未执行删除。请稍后重试。")
+
+    if scope:
+        try:
+            target = await client.get_messages(chat_id, ids=target_id)
+            if target is None or target.id != target_id or not _matches_scope(target, chat_id, scope):
+                return await message.edit("❌ 目标消息不在当前话题或是服务消息，未执行删除。")
+        except Exception:
+            return await message.edit("❌ 无法核实目标消息属于当前话题，未执行删除。")
 
     await _safe_edit(message, "⏳ 正在统计待删除消息…")
 
     try:
         message_ids = await fetch_own_message_ids(
             client, chat_id, message.id, target_id, status=message,
-            topic_id=topic_id, general_only=general_only,
+            scope=scope, own_id=me.id,
         )
     except Exception as e:
         logs.error(f"[dd] 拉取待删除消息失败：{e}")

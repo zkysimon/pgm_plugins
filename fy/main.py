@@ -2,12 +2,14 @@
 import json
 import asyncio
 import html
+from collections import OrderedDict
 from json.decoder import JSONDecodeError
 
 from telethon.tl.types import MessageEntityBlockquote
 
 from pagermaid.listener import listener
 from pagermaid.enums import Message
+from pagermaid.hook import Hook
 from pagermaid.services import sqlite
 from pagermaid.utils import logs, pip_install, alias_command
 
@@ -341,47 +343,144 @@ def _utf16_length(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
 
 
-@listener(outgoing=True, ignore_edited=True)
-async def auto_translate_listener(message: Message):
-    """只翻译本人原始发言，并在写回前核对消息未改变。"""
-    original = message.raw_text or ""
-    if not original.strip() or original.startswith(("-", ",", "，", "/")):
-        return
-    if not message.out or not message.sender_id or message.fwd_from is not None:
-        return
+_AUTO_DEBOUNCE = 0.65
+_AUTO_MAX_PENDING = 64
+_AUTO_CACHE_SIZE = 512
+_auto_tasks = {}
+_auto_generated = OrderedDict()
+_auto_seen = OrderedDict()
+_auto_ignored = OrderedDict()
+_auto_slots = asyncio.Semaphore(4)
 
-    chat_id = message.chat_id
-    topic_id = _topic_id(message)
-    if not chat_id or not _is_enabled(chat_id, topic_id):
-        return
 
-    original_edit_date = message.edit_date
-    original_entities = list(message.entities or [])
-    target_lang = sqlite.get("fy.to_lang", "en")
+def _remember(cache, key, value):
+    cache[key] = value
+    cache.move_to_end(key)
+    if len(cache) > _AUTO_CACHE_SIZE:
+        cache.popitem(last=False)
+
+
+def _snapshot(message):
+    return message.raw_text or "", message.edit_date, tuple(message.entities or ())
+
+
+def _auto_candidate(message, account_id):
+    return bool(message and message.out and message.sender_id == account_id
+                and message.fwd_from is None)
+
+
+def _without_old_translation(key, text, entities):
+    """只去掉明确属于本插件、完整保留在末尾的旧译文。"""
+    generated = _auto_generated.get(key)
+    if not generated:
+        return text, entities
+    _, old_translation = generated
+    if not old_translation:
+        return text, entities
+    suffix = "\n\n" + old_translation
+    if not text.endswith(suffix):
+        return text, entities
+    original = text[:-len(suffix)]
+    boundary = _utf16_length(original)
+    quote_offset = boundary + 2
+    quote_size = _utf16_length(old_translation)
+    if not any(isinstance(e, MessageEntityBlockquote)
+               and e.offset == quote_offset and e.length == quote_size for e in entities):
+        return text, entities
+    # 用户的格式跨过分界时不猜测其意图。
+    if any(e.offset < boundary < e.offset + e.length for e in entities):
+        return text, entities
+    return original, tuple(e for e in entities if e.offset + e.length <= boundary)
+
+
+async def _translate_latest(message, key):
+    chat_id, message_id = key
     try:
         me = await message.client.get_me()
-        if me is None or message.sender_id != me.id:
+        if not me or not _auto_candidate(message, me.id):
             return
-        translated, error = await translate_ai(original, target_lang)
-        if error:
-            logs.error("fy: 自动翻译失败，未修改原消息")
-            return
-        if not translated or translated.strip().casefold() == original.strip().casefold():
-            return
+        # 一次任务至多发起四次请求；同一条消息在原请求完成前不并发扣费。
+        for _ in range(4):
+            await asyncio.sleep(_AUTO_DEBOUNCE)
+            async with _auto_slots:
+                latest = await message.client.get_messages(chat_id, ids=message_id)
+                if not _auto_candidate(latest, me.id) or key in _auto_ignored:
+                    return
+                topic_id = _topic_id(latest)
+                if not _is_enabled(chat_id, topic_id):
+                    return
+                revision = _snapshot(latest)
+                text, _, entities = revision
+                generated = _auto_generated.get(key)
+                if generated and text == generated[0]:
+                    return
+                if _auto_seen.get(key) == revision:
+                    return
+                original, original_entities = _without_old_translation(key, text, entities)
+                if not original.strip() or original.startswith(("-", ",", "，", "/")):
+                    return
+                target = sqlite.get("fy.to_lang", "en")
+                translated, error = await translate_ai(original, target)
+                current = await message.client.get_messages(chat_id, ids=message_id)
+                if not _auto_candidate(current, me.id) or key in _auto_ignored:
+                    return
+                if not _is_enabled(chat_id, _topic_id(current)):
+                    return
+                if _snapshot(current) != revision or sqlite.get("fy.to_lang", "en") != target:
+                    continue  # 有新版时丢弃旧结果，下一轮读取目前版本。
+                _remember(_auto_seen, key, revision)
+                if error:
+                    logs.error("fy: 自动翻译失败，未修改原消息")
+                    return
+                if not translated or translated.strip().casefold() == original.strip().casefold():
+                    if original != text:
+                        _remember(_auto_generated, key, (original, ""))
+                        await current.edit(original, formatting_entities=list(original_entities))
+                        continue  # 复核清理旧译文期间用户是否再次编辑。
+                    return
 
-        latest = await message.client.get_messages(chat_id, ids=message.id)
-        if (not latest or not latest.out or latest.sender_id != me.id
-                or latest.fwd_from is not None or latest.raw_text != original
-                or latest.edit_date != original_edit_date
-                or list(latest.entities or []) != original_entities
-                or not _is_enabled(chat_id, topic_id)
-                or sqlite.get("fy.to_lang", "en") != target_lang):
-            return
-
-        prefix = original + "\n\n"
-        entities = original_entities + [
-            MessageEntityBlockquote(offset=_utf16_length(prefix), length=_utf16_length(translated)),
-        ]
-        await latest.edit(prefix + translated, formatting_entities=entities)
+                prefix = original + "\n\n"
+                body = prefix + translated
+                formatting = list(original_entities) + [
+                    MessageEntityBlockquote(offset=_utf16_length(prefix), length=_utf16_length(translated)),
+                ]
+                _remember(_auto_generated, key, (body, translated))
+                await current.edit(body, formatting_entities=formatting)
+                # 请求期间若收到编辑事件，任务仍保持唯一；下一轮复核服务端。
     except Exception as exc:
         logs.error(f"fy: 自动翻译未能完成 ({type(exc).__name__})")
+
+
+@Hook.reload_preprocessor()
+@Hook.on_shutdown()
+async def _stop_auto_tasks():
+    tasks = list(_auto_tasks.values())
+    for task in tasks:
+        task.cancel()
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)
+    _auto_tasks.clear()
+
+
+@listener(outgoing=True)
+async def auto_translate_listener(message: Message):
+    """接收本人新消息和编辑；由同一任务合并短时间内对一条消息的更改。"""
+    if not message.out or not message.sender_id or message.fwd_from is not None or not message.chat_id:
+        return
+    key = (message.chat_id, message.id)
+    text = message.raw_text or ""
+    if text.startswith(("-", ",", "，", "/")):
+        _remember(_auto_ignored, key, True)
+        return
+    generated = _auto_generated.get(key)
+    active = _auto_tasks.get(key)
+    if (not text.strip() or key in _auto_ignored or (active is not None and not active.done())
+            or len(_auto_tasks) >= _AUTO_MAX_PENDING
+            or (generated and text == generated[0])
+            or _auto_seen.get(key) == _snapshot(message)
+            or not _is_enabled(message.chat_id, _topic_id(message))):
+        return
+    task = asyncio.create_task(_translate_latest(message, key))
+    _auto_tasks[key] = task
+    task.add_done_callback(lambda done: _auto_tasks.pop(key, None)
+                           if _auto_tasks.get(key) is done else None)

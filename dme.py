@@ -210,32 +210,53 @@ def parse_args(raw_params):
 
 
 def _topic_id(message: Message) -> int | None:
-    """返回消息所在话题 ID；普通群或 General 话题返回 None。"""
+    """已知为话题群：1 是 General，None 是无法确认的话题。"""
     reply = getattr(message, "reply_to", None)
-    if reply is not None and getattr(reply, "forum_topic", False):
-        topic_id = getattr(reply, "reply_to_top_id", None) or getattr(
-            reply, "reply_to_msg_id", None
-        )
-        return topic_id if topic_id and topic_id != 1 else None
-    return None
+    if reply is None:
+        return 1
+    top = getattr(reply, "reply_to_top_id", None)
+    target = getattr(reply, "reply_to_msg_id", None)
+    if getattr(reply, "forum_topic", False):
+        # 直接发到非 General 话题时，只有话题根 ID；
+        # 回复话题内的消息时，top 才是话题根，不是被回复消息的 ID。
+        topic = top if top is not None else target
+        return topic if type(topic) is int and 0 < topic < message.id else None
+    if top is not None or getattr(reply, "reply_to_peer_id", None) is not None:
+        return None
+    return 1
 
 
-async def _is_forum(message: Message) -> bool | None:
-    """返回话题群状态；无法确认时返回 None。"""
+async def _scope(message: Message) -> int | None:
+    """0 是普通会话；正数是话题 ID；None 时不执行删除。"""
     chat = getattr(message, "chat", None)
-    if chat is None:
+    if chat is None or getattr(chat, "min", False):
         try:
             chat = await message.get_chat()
         except Exception:
             return None
-    if chat is None or (getattr(chat, "megagroup", False) and not hasattr(chat, "forum")):
+    if chat is None or getattr(chat, "min", False):
         return None
-    return bool(getattr(chat, "forum", False))
+    if getattr(chat, "forum", False) or getattr(chat, "bot_forum_view", False):
+        return _topic_id(message)
+    if getattr(chat, "megagroup", False) and not hasattr(chat, "forum"):
+        return None
+    if getattr(getattr(message, "reply_to", None), "forum_topic", False):
+        return None  # 会话信息与消息头矛盾，不扩大删除范围。
+    return 0
+
+
+def _matches_scope(msg, chat_id: int, scope: int) -> bool:
+    if getattr(msg, "chat_id", None) != chat_id:
+        return False
+    if getattr(msg, "action", None) is not None:
+        return False  # 不碰话题创建消息等服务消息。
+    if scope == 0:
+        return not getattr(getattr(msg, "reply_to", None), "forum_topic", False)
+    return msg.id > scope and _topic_id(msg) == scope
 
 
 async def fetch_own_messages(
-    message: Message, count: int, topic_id: int | None = None,
-    general_only: bool = False,
+    message: Message, count: int, *, scope: int, own_id: int,
 ):
     """
     一次性取够自己发送的历史消息：
@@ -249,24 +270,24 @@ async def fetch_own_messages(
         "offset_id": message.id,
         "from_user": "me",
     }
-    if topic_id:
-        kwargs["reply_to"] = topic_id
-    elif general_only:
+    if scope > 1:
+        kwargs["reply_to"] = scope
+    elif scope == 1:
         # General 没有 thread id 可用，只能多取一些再本地过滤
         kwargs["limit"] = max(count * 10, 100)
 
-    try:
-        async for msg in message.client.iter_messages(message.chat_id, **kwargs):
-            if msg.id == message.id:
-                continue
-            if general_only and _topic_id(msg) is not None:
-                continue
-            result.append(msg)
-            if len(result) >= count:
-                break
-    except Exception:
-        # 网络异常时保留已取到的部分，避免整体失败
-        pass
+    seen = set()
+    async for msg in message.client.iter_messages(message.chat_id, **kwargs):
+        if (
+            not 0 < msg.id < message.id or msg.id in seen
+            or getattr(msg, "sender_id", None) != own_id
+            or not _matches_scope(msg, message.chat_id, scope)
+        ):
+            continue
+        seen.add(msg.id)
+        result.append(msg)
+        if len(result) >= count:
+            break
 
     return result
 
@@ -393,7 +414,7 @@ async def _silent_delete(msg):
 
 @listener(
     command="dme",
-    description="编辑并删除自己发出的消息，默认 1 条；超过 50 条需明确启用强制选项。",
+    description="只编辑并删除当前话题（或普通会话）里自己发出的消息，默认 1 条；超过 50 条需明确启用强制选项。",
     parameters="[数量] [-f|--force]"
 )
 async def dme(message: Message):
@@ -418,19 +439,21 @@ async def dme(message: Message):
 
     client = message.client
     chat_id = message.chat_id
-    topic_id = _topic_id(message)
-    general_only = False
-    if topic_id is None:
-        forum = await _is_forum(message)
-        if forum is None:
-            return await message.edit("❌ 无法确认当前聊天的话题范围，未执行删除。请稍后重试。")
-        general_only = forum
+    scope = await _scope(message)
+    if scope is None or chat_id is None:
+        return await message.edit("❌ 无法确认当前聊天的话题范围，未执行删除。请稍后重试。")
+    try:
+        me = await client.get_me()
+        if me is None or not me.id:
+            raise ValueError("找不到当前账号")
+    except Exception:
+        return await message.edit("❌ 无法确认当前账号，未执行删除。请稍后重试。")
 
-    # 取历史消息与上传素材互不依赖，并行处理
-    messages_to_process, troll_media = await asyncio.gather(
-        fetch_own_messages(message, count, topic_id, general_only),
-        prepare_troll_media(client),
-    )
+    topic_id = scope if scope > 1 else None
+    try:
+        messages_to_process = await fetch_own_messages(message, count, scope=scope, own_id=me.id)
+    except Exception:
+        return await message.edit("❌ 无法完整读取当前话题的消息，未执行删除。请稍后重试。")
 
     if not messages_to_process:
         try:
@@ -444,6 +467,8 @@ async def dme(message: Message):
         except Exception:
             pass
         return
+
+    troll_media = await prepare_troll_media(client)
 
     # 命令消息先删掉，与后续编辑并行，少等一个来回
     command_delete_task = asyncio.create_task(_silent_delete(message))

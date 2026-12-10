@@ -1145,7 +1145,8 @@ async def newspaper_stop_schedules():
 
 
 def _schedule_text(plan: dict, tz, tz_label: str) -> str:
-    topic = f" · 话题 #{plan['topic_id']}" if plan["topic_id"] else ""
+    topic_id = plan["topic_id"]
+    topic = " · 主话题" if topic_id == 1 else f" · 话题 #{topic_id}" if topic_id else ""
     state = "已启用" if plan["enabled"] else "已暂停"
     label = {"today": "今日", "yesterday": "昨日"}.get(plan["range"])
     if not label:
@@ -1165,25 +1166,34 @@ def _schedule_text(plan: dict, tz, tz_label: str) -> str:
 
 async def _schedule_command(message: Message, args: list[str]):
     tz, tz_label = _parse_timezone(_setting("newspaper.timezone", "+8"))
-    plans = _load_schedules()
     action = args[0].lower() if args else "status"
     if action == "list" and len(args) == 1:
-        me = await message.client.get_me()
-        if (me is None or not message.out or message.sender_id != me.id
-                or not message.is_private or message.chat_id != me.id):
-            command = html.escape(alias_command("newspaper"))
-            return await _edit(
-                message,
-                f"ℹ️ 全部计划仅在收藏夹查看。\n"
-                f"当前计划：<code>-{command} schedule status</code>",
-            )
-        # 查询账号期间，定时任务可能刚写入新的状态。
-        plans = _load_schedules()
+        if not message.out or message.chat_id is None:
+            return
+        if message.is_group:
+            # 一个群的各话题共用 chat_id；只展示这个群的计划。
+            plans = [plan for plan in _load_schedules().values()
+                     if plan["chat_id"] == message.chat_id]
+            plans.sort(key=lambda plan: plan["topic_id"] or 0)
+            title = "本群定时出刊计划"
+            empty = "🗞 本群尚未设置定时出刊计划。"
+        else:
+            me = await message.client.get_me() if message.is_private else None
+            if me is None or message.sender_id != me.id or message.chat_id != me.id:
+                command = html.escape(alias_command("newspaper"))
+                return await _edit(
+                    message,
+                    f"ℹ️ 群里查看本群计划，收藏夹查看全部。\n"
+                    f"当前计划：<code>-{command} schedule status</code>",
+                )
+            plans = list(_load_schedules().values())
+            title = "全部定时出刊计划"
+            empty = "🗞 尚未设置定时出刊计划。"
         if not plans:
-            return await _edit(message, "🗞 尚未设置定时出刊计划。")
-        # 每页最多 5 项，保证 HTML 消息长度充足。
-        rows = [_schedule_text(plan, tz, tz_label) for plan in plans.values()]
-        await _edit(message, "🗞 <b>定时出刊计划</b>\n\n" + "\n\n".join(rows[:5]))
+            return await _edit(message, empty)
+        # 每页最多 5 项；续发回复原命令，留在发起命令的话题。
+        rows = [_schedule_text(plan, tz, tz_label) for plan in plans]
+        await _edit(message, f"🗞 <b>{title}</b>\n\n" + "\n\n".join(rows[:5]))
         for start in range(5, len(rows), 5):
             await message.client.send_message(
                 message.chat_id, "\n\n".join(rows[start:start + 5]), parse_mode="html", reply_to=message.id,
@@ -1261,7 +1271,9 @@ async def _help(message: Message):
         "\n<b>定时出刊</b>\n"
         f"<code>-{command} schedule 23:00 today</code>：每天 23 点出当天报纸\n"
         f"<code>-{command} schedule 09:00 yesterday</code>：每天 9 点出昨日刊\n"
-        f"<code>-{command} schedule [status/list/pause/resume/off]</code>：查看当前/全部（仅收藏夹）、暂停、恢复、删除计划\n"
+        f"<code>-{command} schedule status</code>：查看当前聊天或话题的计划\n"
+        f"<code>-{command} schedule list</code>：群里列本群所有话题；收藏夹列全部\n"
+        f"<code>-{command} schedule [pause/resume/off]</code>：暂停、恢复或删除当前计划\n"
         "\n<b>配置</b>\n"
         f"<code>-{command} model [模型名/reset]</code>：报纸专用模型\n"
         f"<code>-{command} title [报头/reset]</code>：设置报头，最多 12 字\n"
@@ -1350,8 +1362,8 @@ async def newspaper(message: Message):
                 f"模型：<code>{html.escape(_model())}</code>\nAPI 密钥：{key_status}\n时区：{tz_label}\n"
                 f"最多 {MAX_MESSAGES} 条 / 7 天；输入上限 {MAX_INPUT_CHARS} 个 JSON 字符\n"
                 "输出：仅一张图片（不附文件、说明或链接）；字体自动查找/下载。\n"
-                f"已保存 {len(_load_schedules())} 个定时计划。可用 <code>-{html.escape(alias_command('newspaper'))} schedule status</code> 查看当前计划、"
-                f"<code>-{html.escape(alias_command('newspaper'))} schedule list</code> 在收藏夹查看全部。"
+                f"<code>-{html.escape(alias_command('newspaper'))} schedule status</code> 查看当前计划。\n"
+                f"<code>-{html.escape(alias_command('newspaper'))} schedule list</code> 群里列本群，收藏夹列全部。"
             ))
         demo = action == "demo" and len(args) == 1
         selection = None if demo else _parse_range(args, message.date, tz)
