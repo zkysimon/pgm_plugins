@@ -28,7 +28,7 @@ PLUGINS = {
     "msginfo": (1.0, "utility", "查看消息字段用于调试"),
     "mtts": (1.0, "media", "微软 Edge 文本转语音"),
     "music": (1.0, "media", "音乐搜索工具"),
-    "newspaper": (1.0, "media", "生成群聊复古报纸"),
+    "newspaper": (1.01, "media", "生成群聊复古报纸"),
     "note": (1.0, "utility", "保存、删除和读取笔记"),
     "pgm_openai": (1.0, "utility", "OpenAI 兼容对话与生图"),
     "pmcaptcha": (1.0, "admin", "私聊入群验证管理"),

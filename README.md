@@ -9,16 +9,16 @@
 只追加本仓库（默认源仍优先）：
 
 ```text
-,apt_source add https://raw.githubusercontent.com/zkysimon/pgm_plugins/main/
+-apt_source add https://raw.githubusercontent.com/zkysimon/pgm_plugins/main/
 ```
 
-如果希望同名插件优先使用本仓库，在实例的 `config.yml` 设置下面的值，再重启。如果设置过 `PGM_GIT_SOURCE` 环境变量，要在那里改；它会覆盖 YAML。要保留原来的默认源，可在切换前记下原地址，重启后用 `apt_source add` 将它加为备用源。
+如果希望同名插件优先使用本仓库，在实例的 `data/config.yml` 设置下面的值，再重启。如果设置过 `PGM_GIT_SOURCE` 环境变量，要在那里改；它会覆盖 YAML。要保留原来的默认源，可在切换前记下原地址，重启后用 `-apt_source add` 将它加为备用源。
 
 ```yaml
 git_source: "https://raw.githubusercontent.com/zkysimon/pgm_plugins/main/"
 ```
 
-先用 `,apt search note` 确认能读取目录。切换源不会立即替换已经安装的插件。批量更新前请备份本地插件和 `plugins/version.json`，并先测试一项；同名插件的更新可能覆盖本地修改。
+先用 `-apt search note` 确认能读取目录。切换源不会立即替换已经安装的插件。批量更新前请备份本地插件和 `plugins/version.json`，并先测试一项；同名插件的更新可能覆盖本地修改。
 
 ## 维护
 
