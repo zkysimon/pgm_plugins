@@ -1,81 +1,51 @@
 # AGENTS.md
 
-本目录是 [PagerMaid-Modify](https://github.com/TeamPGM/PagerMaid-Modify) 的插件集合。
+## 范围与目录
 
-PagerMaid-Modify 是一个基于 Telethon 的 Telegram UserBot（人形自走 bot），通过响应账号自身在其它客户端发出的命令来自动执行任务。本目录中的每个 `.py` 文件都是一个可直接放入 PagerMaid 插件目录（`pagermaid/plugins/`）运行的独立插件。
+这是基于 Telethon 的 [PagerMaid-Modify](https://github.com/TeamPGM/PagerMaid-Modify) 第三方插件源，不是 PagerMaid 本体，也不面向 PagerMaid-Pyro。
 
-## 目录定位
+- 根目录的 `<插件名>.py` 是唯一源码，也是手动安装入口。`tools/build_catalog.py` 的 `PLUGINS` 是发布清单；`list.json` 和 `<插件名>/main.py` 均由它生成，不手改。
+- Modify 只下载所选插件的 `main.py`。每个插件必须能单文件安装，不能依赖本仓库里的共享模块或其他插件文件。允许沿用宿主提供的模块；确需新第三方库时，沿用文件内 `pip_install` 的做法，不为单个插件引入全仓库依赖配置。
 
-- 本目录**不是** PagerMaid-Modify 主仓库，而是面向它的**第三方插件仓库**。
-- 目录中没有 `pyproject.toml`、`requirements.txt`、测试套件或 lint 配置；插件以"单文件即用"方式存在，依赖在文件内通过 `pip_install` 按需安装。
-- 网络受限时，访问 GitHub / Telegram / PyPI 资源请使用本地代理 `http://127.0.0.1:10808`（HTTP）。
+## Telegram 提示风格
 
-## 技术栈与关键约定
+- 用简体中文，先说明发生了什么，再告诉用户下一步。保留项目名、真实子命令、参数和有用的错误名称；不要在普通提示里堆标点、emoji 或原始堆栈。
+- 帮助用简短标题，按「命令：作用」逐行列出。每条完整命令单独等宽，解释、回复对象及前后步骤写在等宽范围外。用 `<参数>` 表示必填，用 `[参数]` 表示可选，多个取值用 `|` 分隔。示例只用虚构参数。
+- 提示图标统一：ℹ️ 帮助或普通状态，⏳ 处理中，✅ 完成，❌ 失败，⚠️ 注意或需要确认。有可执行下一步时，另起一行写「用法：」「示例：」或「帮助：」，不要只说「参数错误」。
+- 默认前缀是 `-`。注册和解析仍用原有命令名；插件输出的帮助、错误、示例、跨插件提示与确认命令统一使用宿主的 `alias_command("命令名")`。运行时生成提示，静态帮助在注册时解析。不要修改上游内置帮助的页首，也不要给纯监听插件新增帮助命令。
+- 新写的聊天提示优先用 `parse_mode="html"`；完整命令用 `<code>`，动态文本及占位符用 `html.escape`。监听器的 `description/parameters` 由上游 Markdown 帮助渲染，不混入 HTML 标签；ASCII 尖括号用 `&lt;` 和 `&gt;`，否则如 `<URL>` 的参数可能被吞。保留现有富文本行为，不做全仓库解析模式迁移。
+- 键名等需要单独复制的列表项，每行用独立等宽实体。`pgmdb` 保持折叠引用与按 Telegram 长度自动续发，不加手动分页；不要在群聊、日志或测试样例暴露键值或密钥；确认码只在对应的确认提示里显示。
 
-- **语言**：Python 3，代码默认 UTF-8，文件首行习惯写 `# -*- coding: utf-8 -*-`。
-- **框架**：Telethon（异步 Telegram MTProto 客户端）。
-- **入口**：每个插件用 `@listener(...)` 装饰器注册命令或 hook，函数签名统一为 `async def fn(message: Message)`。
-- **核心导入**（来自 pagermaid，不要自行替换）：
-  - `from pagermaid.listener import listener` — 注册命令/hook
-  - `from pagermaid.enums import Message` — 消息类型注解
-  - `from pagermaid.services import sqlite` / `bot` — 持久化（键值存储）、bot client
-  - `from pagermaid.utils import logs, alias_command, pip_install, safe_remove`
-  - `from pagermaid.common.reload import reload_all` — 热重载插件
-- **`@listener` 常用参数**：
-  - `command="xxx"` — 命令名（用户输入 `,<command>` 或 `-<command>` 触发）
-  - `description="..."` / `parameters="..."` — 帮助文本
-  - `is_plugin=True` — 显式标记为插件命令
-  - `outgoing=True` / `incoming=True` / `ignore_edited=True` — 触发方向
-  - `groups_only=True` — 仅群组生效
-  - `need_admin=True` — 需调用者为管理员
-- **依赖管理**：第三方库在文件顶部用以下模式按需安装，不要依赖外部环境预装：
-  ```python
-  try:
-      import httpx
-  except ModuleNotFoundError:
-      pip_install("httpx")
-      import httpx
-  ```
-- **持久化**：用 `sqlite`（键值）存配置/状态，键名约定以插件名为前缀，如 `fy.to_lang`、`note.data`、`custom.openai.api_key`。不要引入额外的数据库文件。
-- **消息交互**：编辑消息用 `await message.edit(text, parse_mode="html")`，HTML 转义用标准库 `html.escape`。长文本或自动删除常见自定义 `smart_edit` 之类的工具函数包装。
-- **错误处理**：对 Telethon 抛出的 `ChatAdminRequiredError`、`MessageTooLongError`、`MessageNotModifiedError` 等做显式 `except`；批量/并发操作用 `asyncio` + `contextlib.suppress` 控制噪声。
-- **异步**：全部 I/O（网络、Telethon、sqlite 调用）走 `async`/`await`，并发用 `asyncio.gather` 或 `asyncio.create_task`，注意限制并发度（参考 `PARALLEL_LIMIT`、`BATCH_SIZE` 等模块常量）。
+下面是独立的 HTML 用法示例。已有别名时会自动替换 `note`，用户仍可单独复制命令：
 
-## 插件清单（编写时请参考同类型插件的写法）
+```python
+from html import escape
+from pagermaid.utils import alias_command
 
-| 文件 | 命令 | 功能 |
-|------|------|------|
-| `aban.py` | `aban`,`sb`,`unsb`,`kick`,`ban`,`unban`,`mute`,`unmute`,`refresh`,`cache` | 跨群封禁/禁言管理，带群组缓存 |
-| `atadmin.py` | `atadmin` | 一键 AT 群内管理员 |
-| `autocaption.py` | (hook) | 自动给转发媒体加 caption |
-| `dd.py` | `dd` | 回复目标消息后，按区间删除自己发送的消息 |
-| `digest.py` | `digest` | 手动总结当前聊天消息/时间范围，附原消息引用 |
-| `dme.py` | `dme` | 批量删除自己的消息 |
-| `fy.py` | `fy` | 自动翻译（deep-translator） |
-| `grptime.py` | `grptime` | 群组时间查询 |
-| `lottery.py` | (hook) | 群内抽奖 |
-| `msginfo.py` | `msginfo` | 查看消息/用户/群组信息 |
-| `mtts.py` | `mtts` | 微软 Edge TTS 文本转语音 |
-| `newspaper.py` | `newspaper` | 群聊复古报纸图片，含头条、金句、统计及每日定时出刊 |
-| `note.py` | `note` | 笔记保存/读取 |
-| `pgm_openai.py` | `openai` | OpenAI 兼容对话/绘图，带上下文 |
-| `pmcaptcha.py` | `pmcaptcha` | 私聊入群验证 |
-| `quote.py` | `q` | 本地绘制 Telegram 对话 Quote 贴纸（Pillow） |
-| `sticker.py` | `s`,`pts`,`stp`,`getstickers` | 贴纸包管理 |
-| `upload.py` | `upload` | 文件上传 |
-| `yum.py` | `yum` | 插件包安装/管理 |
+async def show_add_usage(message):
+    command = escape(f"-{alias_command('note')} add <笔记名> <内容>")
+    await message.edit(
+        f"❌ 缺少笔记名或内容。\n用法：<code>{command}</code>",
+        parse_mode="html",
+    )
+```
 
-## 开发与验证
+## 兼容性与边界
 
-1. **环境**：本目录无可独立运行入口，需在一个可正常运行的 PagerMaid-Modify 实例中加载这些文件。可在本地搭一个 PagerMaid 测试号，把插件放入 `pagermaid/plugins/` 后用 `,-<command> help` 或直接调用验证。
-2. **无 lint / typecheck / test 命令**：本目录未提供。改动后请手动起 PagerMaid 实例并触发对应命令，确认无 `traceback` 被写入日志。
-3. **日志**：`from pagermaid.utils import logs`，用 `logs.error(...)` / `logs.info(...)` 输出，便于在 PagerMaid 日志中定位。
-4. **网络**：如需联网获取资料或下载依赖，优先设置 `HTTP_PROXY=http://127.0.0.1:10808` / `HTTPS_PROXY=http://127.0.0.1:10808`。
+- 只整理风格时，不改命令、参数行为、权限、监听条件、存储键或生产配置。保留 PagerMaid 的 `listener`、`Message`、`sqlite` 等接口，以及各插件已有的聊天、话题和权限限制。
+- `pgmdb` 的 `list`、`del` 可在其他聊天使用（键名清单只发收藏夹）；`show`、`edit` 仅限收藏夹。删除确认 1 分钟到期，届时撤掉确认提示而不是删除键；不新增旧值备份。
+- 新增 I/O 时使用异步网络或 Telegram 接口并限制并发；沿用现有 SQLite 键名前缀，不为提示改动新增存储。
+- 不提交会话文件、私有配置、用户数据或真实凭据。不把安装、全局重载或上线作为仓库编辑的一部分。
 
-## 提交与协作约定
+## 验证与发布
 
-- 新增插件：单文件即可，文件名即插件名；遵循上方导入与 `@listener` 约定。
-- 修改已有插件：保持原有风格（中文 docstring、HTML 消息、`html.escape` 转义、`sqlite` 前缀键名）。
-- 不要在本目录引入 `pyproject.toml`、`requirements.txt`、`__init__.py` 或测试框架，除非明确需要统一管理依赖。
-- 不要提交 `pagermaid.session`、`*.session`、API 凭据或任何个人配置。
-- 中文 commit message，简洁描述改动，例如 `feat(fy): 支持自定义目标语言` / `fix(aban): 修复跨群解析空指针`。
+1. 只修改根目录源码；需要分发的插件才递增 `PLUGINS` 中对应版本。上游用数字而非语义版本比较，例如 `1.10` 等于 `1.1`。
+2. 运行以下命令，把源码、清单和生成产物一起提交。纯文档修改不抬版本、不重生成。
+
+```sh
+python3 tools/build_catalog.py
+python3 tools/build_catalog.py --check
+```
+
+3. 修改提示时，分别验证默认命令名和配置别名的渲染结果，检查中文、参数尖括号、等宽实体和可复制内容。修改删除、确认或权限提示时，用假消息验证不会触发额外的数据库操作或真实 Telegram 请求；没有在实机验证就明确说明。
+4. 提交说明用简洁中文，写观察得到的变化，不混入与任务无关的重构。
