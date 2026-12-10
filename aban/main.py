@@ -558,28 +558,28 @@ async def _resolve_user_if_needed(client, message: Message, user, uid):
 def show_help(command: str) -> str:
     helps = {
         "main": (
-            "🛡️ <b>高级封禁管理插件</b>\n\n"
-            "<b>可用指令：</b>\n"
-            f"• <code>-{html.escape(alias_command('kick'))}</code> - 踢出用户\n"
-            f"• <code>-{html.escape(alias_command('ban'))}</code> - 封禁用户\n"
-            f"• <code>-{html.escape(alias_command('unban'))}</code> - 解封用户\n"
-            f"• <code>-{html.escape(alias_command('mute'))}</code> - 禁言用户\n"
-            f"• <code>-{html.escape(alias_command('unmute'))}</code> - 解除禁言\n"
-            f"• <code>-{html.escape(alias_command('sb'))}</code> - 批量封禁\n"
-            f"• <code>-{html.escape(alias_command('unsb'))}</code> - 批量解封\n"
-            f"• <code>-{html.escape(alias_command('refresh'))}</code> - 刷新群组缓存\n"
-            f"• <code>-{html.escape(alias_command('cache'))}</code> - 查看缓存状态\n\n"
-            "💡 <b>使用方式：</b>\n"
+            "ℹ️ <b>封禁管理</b>\n\n"
+            "<b>用法</b>\n"
+            f"• <code>-{html.escape(alias_command('kick'))}</code>：踢出用户\n"
+            f"• <code>-{html.escape(alias_command('ban'))}</code>：封禁用户\n"
+            f"• <code>-{html.escape(alias_command('unban'))}</code>：解封用户\n"
+            f"• <code>-{html.escape(alias_command('mute'))}</code>：禁言用户\n"
+            f"• <code>-{html.escape(alias_command('unmute'))}</code>：解除禁言\n"
+            f"• <code>-{html.escape(alias_command('sb'))}</code>：批量封禁\n"
+            f"• <code>-{html.escape(alias_command('unsb'))}</code>：批量解封\n"
+            f"• <code>-{html.escape(alias_command('refresh'))}</code>：刷新群组缓存\n"
+            f"• <code>-{html.escape(alias_command('cache'))}</code>：查看缓存状态\n\n"
+            "<b>目标格式</b>\n"
             "支持：回复消息、@用户名、用户ID、群/频道ID（负数）\n"
             "不支持：不带 @ 的用户名"
         ),
-        "sb": f"🌐 <b>批量封禁</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('sb'))} &lt;用户&gt; [原因]</code>\n<b>示例：</b> <code>-{html.escape(alias_command('sb'))} @user 垃圾广告</code>\n\n在你管理的所有群组中封禁指定用户并删除其消息",
-        "unsb": f"🌐 <b>批量解封</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('unsb'))} &lt;用户&gt;</code>\n<b>示例：</b> <code>-{html.escape(alias_command('unsb'))} @user</code>\n\n在你管理的所有群组中解封指定用户",
-        "kick": f"🚪 <b>踢出用户</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('kick'))} &lt;用户&gt; [原因]</code>\n<b>示例：</b> <code>-{html.escape(alias_command('kick'))} @user 刷屏</code>\n\n踢出用户并删除其消息，用户可重新加入",
-        "ban": f"🚫 <b>封禁用户</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('ban'))} &lt;用户&gt; [原因]</code>\n<b>示例：</b> <code>-{html.escape(alias_command('ban'))} @user 广告</code>\n\n永久封禁并删除其消息，需管理员解封",
-        "unban": f"🔓 <b>解除封禁</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('unban'))} &lt;用户&gt;</code>\n<b>示例：</b> <code>-{html.escape(alias_command('unban'))} @user</code>\n\n解除用户封禁状态",
-        "mute": f"🤐 <b>禁言用户</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('mute'))} &lt;用户&gt; [分钟] [原因]</code>\n<b>示例：</b> <code>-{html.escape(alias_command('mute'))} @user 60 刷屏</code>\n\n默认60分钟，最长24小时",
-        "unmute": f"🔊 <b>解除禁言</b>\n\n<b>语法：</b> <code>-{html.escape(alias_command('unmute'))} &lt;用户&gt;</code>\n<b>示例：</b> <code>-{html.escape(alias_command('unmute'))} @user</code>\n\n立即解除禁言",
+        "sb": f"🌐 <b>批量封禁</b>\n\n<b>用法：</b><code>-{html.escape(alias_command('sb'))} &lt;用户&gt; [原因]</code>\n<b>示例：</b><code>-{html.escape(alias_command('sb'))} @user 垃圾广告</code>\n\n在你管理的所有群组中封禁指定用户并删除其消息",
+        "unsb": f"🌐 <b>批量解封</b>\n\n<b>用法：</b><code>-{html.escape(alias_command('unsb'))} &lt;用户&gt;</code>\n<b>示例：</b><code>-{html.escape(alias_command('unsb'))} @user</code>\n\n在你管理的所有群组中解封指定用户",
+        "kick": f"🚪 <b>踢出用户</b>\n\n<b>用法：</b><code>-{html.escape(alias_command('kick'))} &lt;用户&gt; [原因]</code>\n<b>示例：</b><code>-{html.escape(alias_command('kick'))} @user 刷屏</code>\n\n踢出用户并删除其消息，用户可重新加入",
+        "ban": f"🚫 <b>封禁用户</b>\n\n<b>用法：</b><code>-{html.escape(alias_command('ban'))} &lt;用户&gt; [原因]</code>\n<b>示例：</b><code>-{html.escape(alias_command('ban'))} @user 广告</code>\n\n永久封禁并删除其消息，需管理员解封",
+        "unban": f"🔓 <b>解除封禁</b>\n\n<b>用法：</b><code>-{html.escape(alias_command('unban'))} &lt;用户&gt;</code>\n<b>示例：</b><code>-{html.escape(alias_command('unban'))} @user</code>\n\n解除用户封禁状态",
+        "mute": f"🤐 <b>禁言用户</b>\n\n<b>用法：</b><code>-{html.escape(alias_command('mute'))} &lt;用户&gt; [分钟] [原因]</code>\n<b>示例：</b><code>-{html.escape(alias_command('mute'))} @user 60 刷屏</code>\n\n默认60分钟，最长24小时",
+        "unmute": f"🔊 <b>解除禁言</b>\n\n<b>用法：</b><code>-{html.escape(alias_command('unmute'))} &lt;用户&gt;</code>\n<b>示例：</b><code>-{html.escape(alias_command('unmute'))} @user</code>\n\n立即解除禁言",
         "refresh": "🔄 <b>刷新群组缓存</b>\n\n强制重建管理群组缓存",
         "cache": "🗃️ <b>查看缓存状态</b>\n\n显示当前缓存信息",
     }

@@ -77,18 +77,18 @@ def convert_png_to_webp_sticker(image_bytes: BytesIO) -> BytesIO:
 
 @listener(
     command="emoji_kitchen",
-    description="Emoji Kitchen (表情厨房)，将两个 Emoji 融合成一个新的贴纸。",
-    parameters="<emoji1> <emoji2>"
+    description="将两个表情符号融合成一张贴纸。",
+    parameters="<表情1> <表情2>"
 )
 async def emoji_kitchen(message: Message):
     """处理表情融合命令"""
     text = ' '.join(message.parameter)
     if not text:
         return await message.edit(
-            "ℹ️ <b>Emoji Kitchen 用法:</b>\n\n"
-            f"• <code>-{html.escape(alias_command('emoji_kitchen'))} 😂😍</code>\n"
-            f"• <code>-{html.escape(alias_command('emoji_kitchen'))} 😂 😍</code>\n\n"
-            "请提供两个表情符号。",
+            "ℹ️ <b>表情厨房</b>\n\n"
+            f"<code>-{html.escape(alias_command('emoji_kitchen'))} 😂😍</code>\n"
+            f"<code>-{html.escape(alias_command('emoji_kitchen'))} 😂 😍</code>\n\n"
+            "输入两个表情符号，空格可省略。",
             parse_mode='html'
         )
 
@@ -96,12 +96,12 @@ async def emoji_kitchen(message: Message):
 
     if not (emoji1 and emoji2):
         return await message.edit(
-            "❌ **输入错误**\n\n"
-            "未能识别到两个有效的表情符号，请重新输入。",
+            "❌ 未识别到两个有效的表情符号。\n"
+            f"示例：<code>-{html.escape(alias_command('emoji_kitchen'))} 😂 😍</code>",
             parse_mode='html'
         )
 
-    await message.edit(f"正在烹饪 {emoji1} + {emoji2} ...")
+    await message.edit(f"⏳ 正在融合 {emoji1} + {emoji2} ...")
 
     image_url = await get_mixed_emoji_url(emoji1, emoji2)
 

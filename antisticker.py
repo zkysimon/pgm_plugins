@@ -24,7 +24,7 @@ async def _get_me_id(client):
     outgoing=False,
     # 编辑旧消息不应该再次触发删除
     ignore_edited=True,
-    description="别人回复我的贴纸时自动删除该贴纸",
+    description="别人回复本账号发出的贴纸时，自动撤回该贴纸。",
 )
 async def auto_del_sticker_listener(message: Message):
     """别人回复我发的贴纸时，自动删除那张贴纸。

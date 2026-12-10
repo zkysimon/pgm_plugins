@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import asyncio
 import base64
+import html
 import io
 import random
 
@@ -390,8 +391,8 @@ async def _silent_delete(msg):
 
 @listener(
     command="dme",
-    description="快速编辑并删除您自己发送的消息。大于 50 条时需加 -f/--force。",
-    parameters="<数量> [-f/--force]"
+    description="编辑并删除自己发出的消息，默认 1 条；超过 50 条需明确启用强制选项。",
+    parameters="[数量] [-f|--force]"
 )
 async def dme(message: Message):
     """快速编辑并删除自己发送的消息"""
@@ -399,13 +400,18 @@ async def dme(message: Message):
     try:
         count, force = parse_args(message.parameter)
         if count <= 0:
-            return await message.edit("❌ 数量必须是正整数。")
+            raise ValueError
     except (ValueError, IndexError):
-        return await message.edit(f"❌ 参数错误。用法：-{alias_command('dme')} <数量> [-f]")
+        return await message.edit(
+            f"❌ 请输入有效的正整数。\n用法：<code>-{html.escape(alias_command('dme'))} &lt;数量&gt; [-f|--force]</code>",
+            parse_mode="html",
+        )
 
     if count > FORCE_THRESHOLD and not force:
         return await message.edit(
-            f"❌ 超过 {FORCE_THRESHOLD} 条消息属于高风险操作，请在命令后加 `-f` 或 `--force` 后再执行。"
+            f"⚠️ 超过 {FORCE_THRESHOLD} 条消息，未执行删除。\n"
+            "如确认要删除，请在原命令末尾加 <code>-f</code> 或 <code>--force</code> 后重发。",
+            parse_mode="html",
         )
 
     client = message.client

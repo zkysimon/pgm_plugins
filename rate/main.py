@@ -23,9 +23,9 @@ class Rate:
         if Config.LANGUAGE == "en":
             self.lang_rate = {
                 "des": "Currency exchange rate plugin.",
-                "arg": "[from] [to] [amount]",
-                "help": "<b>Currency Exchange Rate Plugin</b>\n\n"
-                        "<b>Usage:</b> <code>{command} [from] [to] [amount]</code> (amount is optional)\n\n"
+                "arg": "&lt;from&gt; &lt;to&gt; [amount]",
+                "help": "ℹ️ <b>Currency exchange</b>\n\n"
+                        "<b>Usage:</b> <code>{command} &lt;from&gt; &lt;to&gt; [amount]</code> (amount is optional)\n\n"
                         "<b>Available Currencies:</b>\n",
                 "nc": "is not an available currency.\n\n<b>Available Currencies:</b>\n",
                 "notice": "Data is updated daily at 08:00.",
@@ -33,11 +33,11 @@ class Rate:
         else:
             self.lang_rate = {
                 "des": "货币汇率插件",
-                "arg": "[源货币] [目标货币] [数量]",
-                "help": "<b>货币汇率插件</b>\n\n"
-                        "<b>使用方法:</b> <code>{command} [源货币] [目标货币] [数量]</code> (数量可选)\n\n"
-                        "<b>支持货币:</b>\n",
-                "nc": "不是支持的货币。\n\n<b>支持货币:</b>\n",
+                "arg": "<源货币> <目标货币> [金额]",
+                "help": "ℹ️ <b>货币汇率</b>\n\n"
+                        "<b>用法：</b><code>{command} &lt;源货币&gt; &lt;目标货币&gt; [金额]</code>\n\n"
+                        "<b>支持货币</b>\n",
+                "nc": "不是支持的货币。\n\n<b>支持货币</b>\n",
                 "notice": "数据每日八点更新。",
             }
         self.host = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1"
@@ -113,7 +113,10 @@ async def rate(message: Message):
         return
 
     if len(args) not in [2, 3]:
-        return await message.edit(f"❌ **参数错误**\n请提供2个或3个参数，例如: `-{alias_command('rate')} USD CNY 100`")
+        return await message.edit(
+            f"❌ 请输入源货币和目标货币，金额可选。\n示例：<code>-{html.escape(alias_command('rate'))} USD CNY 100</code>",
+            parse_mode="html",
+        )
 
     from_ = args[0].upper().strip()
     to_ = args[1].upper().strip()

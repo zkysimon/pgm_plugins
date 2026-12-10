@@ -55,15 +55,16 @@ async def get_reply_text(message: Message) -> str:
 )
 async def note(message: Message):
     args = message.parameter or []
-    cmd = alias_command("note")
+    cmd = html.escape(alias_command("note"))
 
     if not args:
         return await message.edit(
-            f"<code>-{cmd} add 笔记名 [笔记内容]</code>\n"
-            f"<code>回复消息后 -{cmd} add 笔记名</code>\n"
-            f"<code>-{cmd} del 笔记名</code>\n"
-            f"<code>-{cmd} list</code>\n"
-            f"<code>-{cmd} 笔记名</code>",
+            "ℹ️ <b>笔记</b>\n\n"
+            f"<code>-{cmd} add &lt;笔记名&gt; &lt;内容&gt;</code>：保存新笔记\n"
+            f"<code>-{cmd} add &lt;笔记名&gt;</code>：回复消息时保存其内容\n"
+            f"<code>-{cmd} del &lt;笔记名&gt;</code>：删除笔记\n"
+            f"<code>-{cmd} list</code>：列出笔记名\n"
+            f"<code>-{cmd} &lt;笔记名&gt;</code>：读取笔记",
             parse_mode="html"
         )
 
@@ -72,10 +73,10 @@ async def note(message: Message):
 
     if action == "list":
         if not notes:
-            return await message.edit("❌ 当前没有保存任何笔记。")
+            return await message.edit("ℹ️ 暂无笔记。")
 
         names = "\n".join(f"• <code>{html.escape(name)}</code>" for name in sorted(notes))
-        return await message.edit(f"<b>已保存的笔记:</b>\n{names}", parse_mode="html")
+        return await message.edit(f"<b>已保存的笔记</b>\n{names}", parse_mode="html")
 
     if action == "add":
         raw_text = " ".join(args[1:]).strip()
@@ -90,7 +91,7 @@ async def note(message: Message):
 
         if not note_name or not note_content:
             return await message.edit(
-                f"❌ 用法错误\n<code>-{cmd} add 笔记名 [笔记内容]</code>\n<code>回复消息后 -{cmd} add 笔记名</code>",
+                f"❌ 缺少笔记名或内容。\n用法：<code>-{cmd} add &lt;笔记名&gt; &lt;内容&gt;</code>\n也可回复消息后发送 <code>-{cmd} add &lt;笔记名&gt;</code>",
                 parse_mode="html"
             )
 
@@ -105,20 +106,20 @@ async def note(message: Message):
         note_name = " ".join(args[1:]).strip()
         if not note_name:
             return await message.edit(
-                f"❌ 用法错误\n<code>-{cmd} del 笔记名</code>",
+                f"❌ 缺少笔记名。\n用法：<code>-{cmd} del &lt;笔记名&gt;</code>",
                 parse_mode="html"
             )
 
         if note_name.lower() == "all":
             if not notes:
-                return await message.edit("❌ 当前没有保存任何笔记。")
+                return await message.edit("ℹ️ 暂无笔记。")
 
             save_notes({})
             return await message.edit("✅ 已清空全部笔记。")
 
         if note_name not in notes:
             return await message.edit(
-                f"❌ 笔记不存在: <code>{html.escape(note_name)}</code>",
+                f"❌ 笔记不存在：<code>{html.escape(note_name)}</code>",
                 parse_mode="html"
             )
 
@@ -132,7 +133,7 @@ async def note(message: Message):
     note_name = " ".join(args).strip()
     if note_name not in notes:
         return await message.edit(
-            f"❌ 笔记不存在: <code>{html.escape(note_name)}</code>",
+            f"❌ 笔记不存在：<code>{html.escape(note_name)}</code>",
             parse_mode="html"
         )
 

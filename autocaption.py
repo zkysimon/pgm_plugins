@@ -29,6 +29,7 @@ def duration_convert(duration) -> str:
     return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
 
+# 自动处理转发媒体，不提供手动命令。
 @listener(is_plugin=True, outgoing=True, incoming=False, ignore_edited=True)
 async def auto_caption_file(context: Message):
     if not context.media or not isinstance(context.media, MessageMediaDocument):

@@ -1,22 +1,26 @@
+import html
 import json
 from json.decoder import JSONDecodeError
 import aiohttp
 
 from pagermaid.enums import Message
 from pagermaid.listener import listener
-from pagermaid.utils import pip_install
+from pagermaid.utils import alias_command, pip_install
 
 
-@listener(command="bin", description="查询信用卡信息", parameters="<bin（4到8位数字）>")
+@listener(command="bin", description="查询银行卡 BIN 的公开发行信息。", parameters="&lt;BIN&gt;")
 async def card_bin_lookup(message: Message):
     """查询信用卡 BIN 信息"""
     # 1. 参数校验
     if not message.parameter or not message.parameter[0].isdigit() or not (4 <= len(message.parameter[0]) <= 8):
-        await message.edit("❌ **参数无效**\n请在命令后输入一个4到8位的数字卡头 (BIN)。")
+        await message.edit(
+            f"❌ BIN 必须是 4 到 8 位数字。\n示例：<code>-{html.escape(alias_command('bin'))} 411111</code>",
+            parse_mode="html",
+        )
         return
     card_bin = message.parameter[0]
 
-    await message.edit(f"🔍 正在查询 `{card_bin}`...")
+    await message.edit(f"⏳ 正在查询 `{card_bin}`...")
 
     # 2. 异步网络请求
     try:
@@ -29,7 +33,7 @@ async def card_bin_lookup(message: Message):
                     await message.edit(f"❌ **查询失败**\n未找到 BIN `{card_bin}` 的信息，请检查是否正确。")
                     return
                 if response.status != 200:
-                    await message.edit(f"❌ **API错误**\n查询 BIN 信息时返回状态码: {response.status}")
+                    await message.edit(f"❌ **接口错误**\n查询 BIN 信息时返回状态码: {response.status}")
                     return
                 bin_data = await response.json()
 

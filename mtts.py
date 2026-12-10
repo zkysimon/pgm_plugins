@@ -63,13 +63,13 @@ _MAX_LIST_ITEMS = 60      # 音色列表最多列出条数
 _SUBCOMMANDS = ("setname", "setrate", "setvolume", "list")
 
 _USAGE = (
-    "❌ <b>使用方法</b>\n"
-    "<code>{command} &lt;文本&gt;</code> 或回复一条消息\n"
-    "<code>{command} list &lt;关键字&gt;</code> 搜索音色\n"
-    "<code>{command} setname &lt;ShortName&gt;</code> 设置音色\n"
-    "<code>{command} setrate &lt;+n%/ -n%&gt;</code> 设置语速\n"
-    "<code>{command} setvolume &lt;+n%/-n%&gt;</code> 设置音量\n"
-    "<code>{command} reset</code> 恢复默认"
+    "ℹ️ <b>Edge 文本转语音</b>\n\n"
+    "<code>{command} &lt;文本&gt;</code>：朗读输入文字；也可回复消息后不带参数发送\n"
+    "<code>{command} list &lt;关键字&gt;</code>：搜索音色\n"
+    "<code>{command} setname &lt;ShortName&gt;</code>：设置音色\n"
+    "<code>{command} setrate &lt;+n%/-n%&gt;</code>：设置语速\n"
+    "<code>{command} setvolume &lt;+n%/-n%&gt;</code>：设置音量\n"
+    "<code>{command} reset</code>：恢复默认"
 )
 
 
@@ -314,13 +314,8 @@ async def _synthesize(module, text: str, config: dict, mp3_path: str) -> None:
 
 @listener(
     command="mtts",
-    description="微软 Edge TTS 文本转语音",
-    parameters="<文本内容>\n"
-               f"-{alias_command('mtts')} setname <语音名称>\n"
-               f"-{alias_command('mtts')} setrate <+n%/-n%>\n"
-               f"-{alias_command('mtts')} setvolume <+n%/-n%>\n"
-               f"-{alias_command('mtts')} list <语言代码>\n"
-               f"-{alias_command('mtts')} reset",
+    description="用 Edge TTS 朗读输入或回复的文字。没有文字或回复时显示详细用法。",
+    parameters="[文字或子命令]",
 )
 async def mtts(msg: Message):
     """mtts 主函数。"""
@@ -359,7 +354,7 @@ async def _handle(msg: Message) -> None:
                                    parse_mode="html")
 
         if head_lower == "setname":
-            await msg.edit("正在验证语音名称...")
+            await msg.edit("⏳ 正在验证音色…")
             module, error = await ensure_edge_tts()
             if module is None:
                 return await msg.edit(f"❌ <b>edge-tts 不可用</b>\n<code>{html.escape(error)}</code>",

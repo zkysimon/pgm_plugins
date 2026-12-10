@@ -45,11 +45,12 @@ async def run_command(command: list) -> bytes:
 
 @listener(command="st",
           need_admin=True,
-          description="使用 Speedtest CLI 进行网络速度测试。",
-          parameters=f"[无参数] -> 开始测速\n-{alias_command('st')} list -> 获取服务器列表\n-{alias_command('st')} <服务器ID> -> 使用指定服务器测速")
+          description=f"用 Speedtest CLI 测速；不带参数自动选服务器。\n"
+                      f"示例：`-{alias_command('st')} list` 查看服务器列表。",
+          parameters="[list | 服务器 ID]")
 async def speedtest(message: Message):
     """使用 Ookla Speedtest CLI 进行网络速度测试"""
-    await message.edit("⏳ 正在初始化测速环境...")
+    await message.edit("⏳ 正在准备测速环境…")
 
     arg = message.parameter[0] if message.parameter else None
 
@@ -83,7 +84,7 @@ async def speedtest(message: Message):
     base_command = [speedtest_bin_path, "--format=json-pretty", "--progress=no", "--accept-license", "--accept-gdpr"]
 
     if arg == 'list':
-        await message.edit("🌐 正在获取服务器列表...")
+        await message.edit("⏳ 正在获取服务器列表…")
         try:
             command = base_command + ["-L"]
             output = await run_command(command)
@@ -102,7 +103,7 @@ async def speedtest(message: Message):
             await message.edit(f"❌ 获取服务器列表失败: <code>{html.escape(str(e))}</code>", parse_mode='html')
         return
 
-    await message.edit("🚀 正在进行 Speedtest 测速...")
+    await message.edit("⏳ 正在测速…")
     try:
         command = base_command[:]
         if arg and arg.isdigit():

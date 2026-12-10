@@ -199,22 +199,22 @@ async def _synthesize(message: Message, config: dict, text: str) -> str | None:
 
 @listener(
     command="mitts",
-    description="小米 MiMo-V2.5-TTS 文本转语音",
+    description=(
+        "用小米 MiMo-V2.5-TTS 朗读输入或回复的文字。"
+        "回复时可只填风格标签，例如 (萝莉音)。\n\n"
+        f"`-{alias_command('mitts')} setkey <密钥>`：设置 MiMo API 密钥\n"
+        f"`-{alias_command('mitts')} setbase &lt;URL&gt;`：设置接口地址（默认官方）\n"
+        f"`-{alias_command('mitts')} setvoice <音色>`：设置音色\n"
+        f"`-{alias_command('mitts')} setstyle <风格指令>`：设置持久风格指令\n"
+        f"`-{alias_command('mitts')} clrstyle`：清除风格指令\n"
+        f"`-{alias_command('mitts')} setfmt &lt;mp3|wav&gt;`：设置音频格式\n"
+        f"`-{alias_command('mitts')} list`：列出预置音色\n"
+        f"`-{alias_command('mitts')} status`：查看配置\n"
+        f"`-{alias_command('mitts')} reset`：恢复默认\n\n"
+        "文字可以包含风格标签，例如 (开心)你好、(唱歌)歌词、[笑]、[叹气]。"
+    ),
     is_plugin=True,
-    parameters="<文本>\n"
-    "回复消息  朗读被回复消息\n"
-    "回复后仅填标签  标签自动前置到被回复消息，如 (萝莉音)\n"
-    "setkey <key>  设置 MiMo API Key\n"
-    "setbase <url>  设置接口地址（默认官方）\n"
-    "setvoice <音色>  设置预置音色\n"
-    "setstyle <自然语言指令>  设置持久风格指令\n"
-    "clrstyle  清除风格指令\n"
-    "setfmt <mp3|wav>  设置音频格式\n"
-    "list  列出预置音色\n"
-    "status  查看当前配置\n"
-    "reset  恢复默认配置\n\n"
-    "音色: 冰糖/茉莉(中女) 苏打/白桦(中男) Mia/Chloe(英女) Milo/Dean(英男) mimo_default\n"
-    "风格: 文本可内嵌标签，如 (开心)你好、(唱歌)歌词、[笑]、[叹气] 等",
+    parameters="[文字或子命令]",
 )
 async def mitts(msg: Message):
     """mitts 主函数"""
@@ -314,7 +314,7 @@ async def mitts(msg: Message):
                 text = opt.strip() + replied_msg.text
             else:
                 return await msg.edit(
-                    f"❌ 仅填写标签时，需回复一条消息以朗读其内容。\n参考 <code>-{html.escape(alias_command('help'))} {html.escape(alias_command('mitts'))}</code>",
+                    f"❌ 仅填写标签时，需回复一条消息以朗读其内容。\n帮助：<code>-{html.escape(alias_command('help'))} {html.escape(alias_command('mitts'))}</code>",
                     parse_mode="html",
                 )
         else:
@@ -326,7 +326,7 @@ async def mitts(msg: Message):
 
             if not text:
                 return await msg.edit(
-                    f"❌ <b>用法</b>\n请提供文本或回复一条消息。\n参考 <code>-{html.escape(alias_command('help'))} {html.escape(alias_command('mitts'))}</code>",
+                    f"❌ 请提供要朗读的文字，或回复一条消息。\n帮助：<code>-{html.escape(alias_command('help'))} {html.escape(alias_command('mitts'))}</code>",
                     parse_mode="html",
                 )
 

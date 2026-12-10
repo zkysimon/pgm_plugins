@@ -100,11 +100,11 @@ async def get_common_chats_info(client, user) -> str:
 
 @listener(
     command="info",
-    description="获取群组或被回复用户的详细信息 (新增DC和手机号显示)。"
+    description="查看当前群组或被回复用户的信息。"
 )
 async def handle_info(message: Message):
     """处理 info 命令"""
-    await message.edit("📊 正在查询信息...")
+    await message.edit("⏳ 正在查询信息…")
     try:
         replied = await message.get_reply_message()
         reply_user = replied.sender if replied and replied.sender else None
@@ -121,4 +121,4 @@ async def handle_info(message: Message):
 
         await message.edit(info_message, parse_mode='html', link_preview=False)
     except Exception as e:
-        await message.edit(f"<b>❌ 获取信息失败:</b>\n<code>{html.escape(str(e))}</code>", parse_mode='html')
+        await message.edit(f"❌ <b>获取信息失败</b>\n<code>{html.escape(str(e))}</code>", parse_mode='html')

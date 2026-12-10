@@ -217,22 +217,22 @@ async def yum_manager(message: Message):
     client = message.client
     command = "-" + html.escape(alias_command("yum"))
 
-    await message.edit(f"⚙️ 正在处理 <code>{command} {html.escape(cmd)}</code> 命令...", parse_mode='html')
+    await message.edit(f"⏳ 正在处理 <code>{command} {html.escape(cmd)}</code> 命令...", parse_mode='html')
 
     try:
         if cmd == "help":
             help_text = (
-                "<b>PagerMaid 插件仓库管理器 (Yum)</b>\n\n"
-                "<b>核心命令:</b>\n"
-                f"• <code>{command} install &lt;插件名&gt;</code> - 安装或更新插件。\n"
-                f"• <code>{command} update</code> - 检查并更新所有已安装插件。\n"
-                f"• <code>{command} remove &lt;插件名&gt;</code> - 卸载插件。\n"
-                f"• <code>{command} search &lt;关键词&gt;</code> - 搜索可用插件。\n\n"
-                "<b>源管理:</b>\n"
-                f"• <code>{command} set &lt;链接&gt;</code> - 添加插件源。\n"
-                f"• <code>{command} list</code> - 显示所有源。\n"
-                f"• <code>{command} del &lt;序号|all&gt;</code> - 删除源。\n"
-                f"• <code>{command} export</code>/<code>{command} import &lt;代码&gt;</code> - 导出/导入源。"
+                "<b>ℹ️ 频道插件管理 (Yum)</b>\n\n"
+                "<b>插件管理</b>\n"
+                f"<code>{command} install &lt;插件名&gt;</code>：安装或更新插件。\n"
+                f"<code>{command} update</code>：检查并更新所有已安装插件。\n"
+                f"<code>{command} remove &lt;插件名&gt;</code>：卸载插件。\n"
+                f"<code>{command} search &lt;关键词&gt;</code>：搜索可用插件。\n\n"
+                "<b>插件源</b>\n"
+                f"<code>{command} set &lt;链接&gt;</code>：添加插件源。\n"
+                f"<code>{command} list</code>：显示所有源。\n"
+                f"<code>{command} del &lt;序号|all&gt;</code>：删除源。\n"
+                f"<code>{command} export</code>/<code>{command} import &lt;代码&gt;</code>：导出/导入源。"
             )
             await message.edit(help_text, parse_mode='html', link_preview=False)
 
@@ -463,7 +463,7 @@ async def yum_manager(message: Message):
                 await message.edit(f"❌ 导入失败: <code>{html.escape(str(e))}</code>", parse_mode='html')
 
         else:
-            await message.edit(f"❌ 未知子命令: <code>{html.escape(cmd)}</code>。请使用 <code>{command} help</code> 查看帮助。",
+            await message.edit(f"❌ 未知子命令：<code>{html.escape(cmd)}</code>\n帮助：<code>{command} help</code>",
                                parse_mode='html')
 
     except Exception as e:

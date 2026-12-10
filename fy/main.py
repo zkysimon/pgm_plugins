@@ -220,14 +220,15 @@ def _set_enabled(chat_id: int, topic_id: int | None, enabled: bool) -> None:
 
 
 @listener(command="fy",
-          description="自动翻译控制器（基于 OpenAI 兼容接口）。",
-          parameters="[文本]  翻译文本\n"
-                     "回复消息后无参数  翻译被回复消息为中文\n"
-                     "无参数且无回复  开/关当前聊天/话题翻译\n"
-                     "all on/off  开/关全局翻译（单独设置优先）\n"
-                     "set <语言代码>  设置目标语言 (如 en, ja, zh-CN)\n"
-                     "model [模型名]  查看/设置翻译模型\n"
-                     "status  查看当前状态")
+          description=(
+              "翻译输入的文字；回复消息后不带参数可译成中文。"
+              "既无参数也无回复时，切换当前聊天或话题的自动翻译。\n\n"
+              f"`-{alias_command('fy')} all &lt;on|off&gt;`：开关全局翻译（单独设置优先）\n"
+              f"`-{alias_command('fy')} set <语言代码>`：设置目标语言，例如 en、ja、zh-CN\n"
+              f"`-{alias_command('fy')} model [模型名|reset]`：查看、设置或重置翻译模型\n"
+              f"`-{alias_command('fy')} status`：查看配置"
+          ),
+          parameters="[文字或子命令]")
 async def handle_fy_command(message: Message):
     """处理翻译插件的控制命令。"""
     chat_id = message.chat_id
@@ -243,11 +244,11 @@ async def handle_fy_command(message: Message):
         scope = f"当前话题 #{topic_id}" if topic_id else "当前聊天"
         status_text = (
             f"<b>翻译插件状态</b>\n\n"
-            f"全局翻译: <code>{'已开启' if global_enabled else '已关闭'}</code>\n"
-            f"{scope}翻译: <code>{'已开启' if chat_enabled else '已关闭'}</code>"
+            f"全局翻译：<code>{'已开启' if global_enabled else '已关闭'}</code>\n"
+            f"{scope}翻译：<code>{'已开启' if chat_enabled else '已关闭'}</code>"
             f"{'（单独设置）' if explicit else ''}\n"
-            f"目标语言: <code>{html.escape(to_lang)}</code>\n"
-            f"翻译模型: <code>{html.escape(_get_model())}</code>"
+            f"目标语言：<code>{html.escape(to_lang)}</code>\n"
+            f"翻译模型：<code>{html.escape(_get_model())}</code>"
         )
         await message.edit(status_text, parse_mode='html')
         return
@@ -256,9 +257,9 @@ async def handle_fy_command(message: Message):
     if args and args[0] == "model":
         if len(args) == 1:
             await message.edit(
-                f"当前翻译模型: <code>{html.escape(_get_model())}</code>\n"
-                f"使用 <code>-{html.escape(alias_command('fy'))} model &lt;模型名&gt;</code> 设置，"
-                f"<code>-{html.escape(alias_command('fy'))} model reset</code> 恢复默认。",
+                f"当前翻译模型：<code>{html.escape(_get_model())}</code>\n"
+                f"设置：<code>-{html.escape(alias_command('fy'))} model &lt;模型名&gt;</code>\n"
+                f"恢复默认：<code>-{html.escape(alias_command('fy'))} model reset</code>",
                 parse_mode='html',
             )
             return

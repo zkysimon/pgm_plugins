@@ -16,8 +16,8 @@ from telethon.tl.functions.channels import GetParticipantRequest
     command="getdel",
     groups_only=True,
     need_admin=True,
-    parameters="[可选: clean]",
-    description="获取当前群组的死号（已注销账号）数量，可选进行清理。",
+    parameters="[clean]",
+    description="统计本群已注销账号；加 clean 清理。",
 )
 async def get_del(message: Message):
     """获取并可选清理群组内的已注销账号"""
@@ -79,7 +79,7 @@ async def get_del(message: Message):
                 parse_mode='html')
         else:
             await message.edit(
-                f"ℹ️ <b>统计完毕</b>\n\n此群组的死号数量为: <code>{member_count}</code>。\n如需清理，请使用 <code>-{html.escape(alias_command('getdel'))} clean</code> 命令。",
+                f"ℹ️ <b>已注销账号</b>\n\n本群共 <code>{member_count}</code> 个已注销账号。\n清理：<code>-{html.escape(alias_command('getdel'))} clean</code>",
                 parse_mode='html')
 
     except ChatAdminRequiredError:

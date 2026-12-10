@@ -94,6 +94,12 @@ class NewspaperError(Exception):
     """可直接显示的错误，不包含接口响应、密钥或聊天正文。"""
 
 
+class NewspaperUsageError(NewspaperError):
+    def __init__(self, reason: str, *commands: str):
+        super().__init__(reason)
+        self.commands = commands
+
+
 class EmptyEdition(NewspaperError):
     """当前范围没有可出刊素材。"""
 
@@ -1205,7 +1211,12 @@ async def _schedule_command(message: Message, args: list[str]):
         _delete_later(message)
         return
     if not 1 <= len(args) <= 2:
-        raise NewspaperError(f"用法：-{alias_command('newspaper')} schedule HH:MM [today/yesterday/2h/300]，或 status/list/pause/resume/off。")
+        cmd = "-" + alias_command("newspaper")
+        raise NewspaperUsageError(
+            "定时计划参数不正确。",
+            f"{cmd} schedule HH:MM [范围]",
+            f"{cmd} schedule [status|list|pause|resume|off]",
+        )
     clock = _clock(args[0])
     selected = args[1].lower() if len(args) == 2 else "today"
     selected_range = _parse_range([selected], _now(), tz)
@@ -1230,15 +1241,17 @@ async def _help(message: Message):
     command = html.escape(alias_command("newspaper"))
     openai = html.escape(alias_command("openai"))
     await _edit(message, (
-        "🗞 <b>群聊日报</b>\n\n"
+        "ℹ️ <b>群聊日报</b>\n\n"
         f"<code>-{command}</code> / <code>-{command} today</code>：今日零点至命令发出时\n"
         f"<code>-{command} yesterday</code>：昨天的消息\n"
         f"<code>-{command} 300</code>：最近 300 条消息\n"
         f"<code>-{command} 2h</code> / <code>-{command} 1d</code>：最近一段时间\n"
         f"<code>-{command} demo</code>：虚构样刊，无需 API\n"
+        "\n<b>定时出刊</b>\n"
         f"<code>-{command} schedule 23:00 today</code>：每天 23 点出当天报纸\n"
         f"<code>-{command} schedule 09:00 yesterday</code>：每天 9 点出昨日刊\n"
         f"<code>-{command} schedule [status/list/pause/resume/off]</code>：查看当前/全部、暂停、恢复、删除计划\n"
+        "\n<b>配置</b>\n"
         f"<code>-{command} model [模型名/reset]</code>：报纸专用模型\n"
         f"<code>-{command} title [报头/reset]</code>：设置报头，最多 12 字\n"
         f"<code>-{command} timezone [+8/-05:30/reset]</code>：日期和统计时区，默认 UTC+08:00\n"
@@ -1248,7 +1261,7 @@ async def _help(message: Message):
         f"最多读取 {MAX_MESSAGES} 条，时间范围最长 7 天；主题群只读取当前话题，General 最多扫描全群 {MAX_SCAN_MESSAGES} 条。"
         "时区、报头和模型设置为全局配置。\n"
         f"每个聊天/话题一份每日计划，最多 {MAX_SCHEDULES} 份；每 30 秒检查，到点开始生成，PagerMaid 需在线。重启自动恢复，离线错过 1 小时内补发，"
-        "超过则跳过；失败本期不重试，可查看 schedule 状态。设置成功提示 5 秒后自动删除。修改时区会重算所有计划的下一次时间。\n\n"
+        f"超过则跳过；失败本期不重试，可用 <code>-{command} schedule status</code> 查看。设置成功提示 5 秒后自动删除。修改时区会重算所有计划的下一次时间。\n\n"
         f"复用 <code>-{openai} set_api_key</code>、<code>-{openai} set_base_url</code> 和 <code>-{openai} model set chat</code> 配置。"
         "执行出刊会将选定的消息文字和媒体元数据发送至该模型服务，统计和图片排版在本地完成。\n"
         "中文字体优先使用系统字体，缺失时自动下载思源宋体到 data/newspaper/fonts。"
@@ -1260,7 +1273,13 @@ async def _configure(message: Message, args: list[str]):
     key = "newspaper." + action
     defaults = {"model": _setting(OPENAI_PREFIX + "chat_model", "gpt-4o-mini"), "title": "群聊日报", "timezone": "+8"}
     if len(args) == 1:
-        return await _edit(message, f"{action}：<code>{html.escape(_setting(key, defaults[action]))}</code>；使用 reset 恢复默认。")
+        command = html.escape(alias_command("newspaper"))
+        label = {"model": "模型", "title": "报头", "timezone": "时区"}[action]
+        return await _edit(
+            message,
+            f"ℹ️ 当前{label}：<code>{html.escape(_setting(key, defaults[action]))}</code>\n"
+            f"恢复默认：<code>-{command} {action} reset</code>",
+        )
     value = " ".join(args[1:]).strip()
     if action == "timezone":
         reset = value.lower() == "reset"
@@ -1284,14 +1303,17 @@ async def _configure(message: Message, args: list[str]):
         if not 1 <= len(value) <= 12:
             raise NewspaperError("报头须为 1～12 个字符。")
     elif len(args) != 2 or len(value) > 200:
-        raise NewspaperError(f"用法：-{alias_command('newspaper')} model <模型名/reset>，模型名不超过 200 字符。")
+        raise NewspaperUsageError(
+            "请输入一个不超过 200 字符的模型名。",
+            f"-{alias_command('newspaper')} model <模型名|reset>",
+        )
     sqlite[key] = value
     await _edit(message, f"✅ {action} 已设置为 <code>{html.escape(value)}</code>。")
 
 
 @listener(
     command="newspaper",
-    description="把当前聊天生成复古中文报纸，含头条、金句和统计。",
+    description="生成当前聊天或话题的日报，支持按时间或条数选取消息及定时出刊。",
     parameters="[today/yesterday/数量/2h/demo/help/status/model/title/timezone/schedule]",
     is_plugin=True,
     outgoing=True,
@@ -1349,6 +1371,9 @@ async def newspaper(message: Message):
         await _publish(message, issue, stats, meta, font_path, topic_id)
     except EmptyEdition as exc:
         await _edit(message, html.escape(str(exc)))
+    except NewspaperUsageError as exc:
+        commands = "\n".join(f"<code>{html.escape(cmd)}</code>" for cmd in exc.commands)
+        await _edit(message, f"❌ {html.escape(str(exc))}\n用法：\n{commands}")
     except NewspaperError as exc:
         await _notify_error(message, str(exc))
     except asyncio.TimeoutError:

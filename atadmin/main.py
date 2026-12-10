@@ -18,9 +18,9 @@ def _topic_id(message: Message) -> int | None:
 
 @listener(
     command="atadmin",
-    description="一键 AT 本群管理员（仅在群组中有效）",
+    description="提醒本群管理员（仅限群组）。",
     groups_only=True,
-    parameters="[要说的话]",
+    parameters="[留言]",
 )
 async def at_admins(message: Message):
     admins = []
@@ -32,10 +32,10 @@ async def at_admins(message: Message):
             if not user.bot and not user.deleted:
                 admins.append(f"[{user.first_name}](tg://user?id={user.id})")
     except Exception:
-        return await message.edit("❌ 获取管理员列表失败")
+        return await message.edit("❌ 获取管理员列表失败。")
 
     if not admins:
-        return await message.edit("❌ 没有管理员")
+        return await message.edit("ℹ️ 未找到可提醒的管理员。")
 
     say = message.arguments or "召唤本群所有管理员"
     send_list = " , ".join(admins)

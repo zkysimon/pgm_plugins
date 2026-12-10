@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """本地生成 Telegram 对话 Quote 贴纸。
 
-命令：回复某条消息发送 ``,q [x]``，把被回复消息及其后共 x 条消息渲染成一张
+命令：回复某条消息发送 `-q [数量]`，把被回复消息及其后的若干条消息渲染成一张
 模拟 Telegram 对话的贴纸（不依赖任何外部 API，纯本地 Pillow 绘制）。
 
 特性：
@@ -2927,8 +2927,8 @@ async def _fetch_units(client, chat_id, reply, count, exclude_id=None,
     is_plugin=True,
     outgoing=True,
     command="q",
-    description="把被回复的消息及其后若干条渲染成 Telegram 对话贴纸。",
-    parameters="[数量]（回复一条消息，数量含被回复的那条，默认 1）",
+    description="回复消息，生成从该条开始的对话贴纸（默认 1 条，最多 50 条）。",
+    parameters="[数量]",
 )
 async def quote(message: Message):
     raw = " ".join(message.parameter).strip() if message.parameter else ""
@@ -2945,7 +2945,10 @@ async def quote(message: Message):
     except Exception:
         reply = None
     if reply is None:
-        return await message.edit(f"❌ 请回复一条消息后再使用 `-{alias_command('q')} [数量]`。")
+        return await message.edit(
+            f"❌ 请回复要制作成贴纸的第一条消息。\n用法：<code>-{html.escape(alias_command('q'))} [数量]</code>",
+            parse_mode="html",
+        )
 
     await message.edit("🎨 正在生成对话贴纸…")
     client = message.client

@@ -479,27 +479,28 @@ def build_status_text() -> str:
 
 
 def build_help_text() -> str:
+    command = html.escape(alias_command("pmcaptcha"))
     return (
-        "**PMCaptcha 命令**\n\n"
-        f"`-{alias_command('pmcaptcha')} help`\n"
+        "ℹ️ <b>私聊验证</b>\n\n"
+        f"<code>-{command} help</code>："
         "显示这份帮助。\n\n"
-        f"`-{alias_command('pmcaptcha')} status`\n"
+        f"<code>-{command} status</code>："
         "查看当前插件状态、统计和配置。\n\n"
-        f"`-{alias_command('pmcaptcha')} on`\n"
+        f"<code>-{command} on</code>："
         "开启私聊验证。\n\n"
-        f"`-{alias_command('pmcaptcha')} off`\n"
+        f"<code>-{command} off</code>："
         "关闭私聊验证。\n\n"
-        f"`-{alias_command('pmcaptcha')} add`\n"
+        f"<code>-{command} add</code>："
         "在目标用户私聊中使用，直接将当前对话对象标记为已通过验证，后续免验证。\n\n"
-        f"`-{alias_command('pmcaptcha')} del`\n"
+        f"<code>-{command} del</code>："
         "在目标用户私聊中使用，清除当前对话对象的验证状态和统计记录，不拉黑；下次私聊会重新验证。\n\n"
-        f"`-{alias_command('pmcaptcha')} timeout <秒>`\n"
+        f"<code>-{command} timeout &lt;秒&gt;</code>："
         "设置验证超时时间，最小 10 秒。\n\n"
-        f"`-{alias_command('pmcaptcha')} tries <次数>`\n"
+        f"<code>-{command} tries &lt;次数&gt;</code>："
         "设置最大答错次数，最小 1 次。\n\n"
-        f"`-{alias_command('pmcaptcha')} common <数量>`\n"
+        f"<code>-{command} common &lt;数量&gt;</code>："
         f"设置共同群组免验证阈值，0 表示关闭该规则，最大 {MAX_COMMON_CHAT_THRESHOLD}。\n\n"
-        f"`-{alias_command('pmcaptcha')} history <数量>`\n"
+        f"<code>-{command} history &lt;数量&gt;</code>："
         f"设置聊天记录免验证阈值，0 表示关闭该规则，最大 {MAX_HISTORY_MESSAGE_THRESHOLD}。达到该消息数时直接免验证。"
     )
 
@@ -854,7 +855,7 @@ async def pmcaptcha_command(message: Message):
     await restore_timeout_tasks(message.client)
     args = message.parameter or []
     if not args:
-        return await message.edit(build_help_text(), parse_mode="markdown")
+        return await message.edit(build_help_text(), parse_mode="html")
 
     sub = args[0].lower()
     config = get_config()
@@ -866,7 +867,7 @@ async def pmcaptcha_command(message: Message):
 
     if sub == "timeout":
         if len(args) < 2 or not str(args[1]).isdigit():
-            return await message.edit(f"❌ 用法：`-{alias_command('pmcaptcha')} timeout <秒>`", parse_mode="markdown")
+            return await message.edit(f"❌ 参数无效。\n用法：<code>-{html.escape(alias_command('pmcaptcha'))} timeout &lt;秒&gt;</code>", parse_mode="html")
         value = max(10, int(args[1]))
         config["timeout"] = value
         save_config(config)
@@ -874,7 +875,7 @@ async def pmcaptcha_command(message: Message):
 
     if sub == "tries":
         if len(args) < 2 or not str(args[1]).isdigit():
-            return await message.edit(f"❌ 用法：`-{alias_command('pmcaptcha')} tries <次数>`", parse_mode="markdown")
+            return await message.edit(f"❌ 参数无效。\n用法：<code>-{html.escape(alias_command('pmcaptcha'))} tries &lt;次数&gt;</code>", parse_mode="html")
         value = max(1, int(args[1]))
         config["max_tries"] = value
         save_config(config)
@@ -882,7 +883,7 @@ async def pmcaptcha_command(message: Message):
 
     if sub == "common":
         if len(args) < 2 or not str(args[1]).isdigit():
-            return await message.edit(f"❌ 用法：`-{alias_command('pmcaptcha')} common <数量>`", parse_mode="markdown")
+            return await message.edit(f"❌ 参数无效。\n用法：<code>-{html.escape(alias_command('pmcaptcha'))} common &lt;数量&gt;</code>", parse_mode="html")
         value = min(MAX_COMMON_CHAT_THRESHOLD, max(0, int(args[1])))
         config["min_common_chats"] = value
         save_config(config)
@@ -890,7 +891,7 @@ async def pmcaptcha_command(message: Message):
 
     if sub == "history":
         if len(args) < 2 or not str(args[1]).isdigit():
-            return await message.edit(f"❌ 用法：`-{alias_command('pmcaptcha')} history <数量>`", parse_mode="markdown")
+            return await message.edit(f"❌ 参数无效。\n用法：<code>-{html.escape(alias_command('pmcaptcha'))} history &lt;数量&gt;</code>", parse_mode="html")
         value = min(MAX_HISTORY_MESSAGE_THRESHOLD, max(0, int(args[1])))
         config["min_history_messages"] = value
         save_config(config)
@@ -900,7 +901,7 @@ async def pmcaptcha_command(message: Message):
         return await message.edit(build_status_text(), parse_mode="markdown")
 
     if sub == "help":
-        return await message.edit(build_help_text(), parse_mode="markdown")
+        return await message.edit(build_help_text(), parse_mode="html")
 
     if sub == "add":
         user_id = get_current_private_target(message)

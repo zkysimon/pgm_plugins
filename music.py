@@ -774,13 +774,14 @@ async def _send(message: Message, meta: dict) -> None:
 
 
 HELP = (
-    "**music**\n\n"
-    "`{command} <歌名>` 搜索并发送（YouTube 音源，付费/独家歌曲也能拿到原唱）\n"
-    "`{command} l <歌名>` 只列候选\n"
-    "`{command} <序号>` 下载上一次搜索的第 N 个候选\n"
-    "`{command} diag` 链路自检（代理 / yt-dlp / ffmpeg / 真实搜索）\n"
-    "`{command} set proxy [值]` 改代理，不带值即恢复默认\n"
-    "`{command} cfg` 看配置 · `{command} clean` 清缓存"
+    "ℹ️ **音乐搜索**\n\n"
+    "`{command} <歌名>`：搜索并发送匹配的音频\n"
+    "`{command} l <歌名>`：仅列出候选\n"
+    "`{command} <序号>`：下载上一次搜索的第 N 个候选\n"
+    "`{command} diag`：链路自检（代理 / yt-dlp / ffmpeg / 真实搜索）\n"
+    "`{command} set proxy [值]`：设置代理，不带值即恢复默认\n"
+    "`{command} cfg`：查看配置\n"
+    "`{command} clean`：清理缓存"
 )
 
 
@@ -840,7 +841,7 @@ async def music(message: Message, client: AsyncClient):
         items = entry.get("items") or []
         index = int(head) - 1
         if not items:
-            return await message.edit(f"没有缓存的搜索结果，请先 `-{alias_command('music')} l <歌名>`。", parse_mode="md")
+            return await message.edit(f"ℹ️ 没有可用的搜索结果。\n先搜索： `-{alias_command('music')} l <歌名>`。", parse_mode="md")
         if index < 0 or index >= len(items):
             return await message.edit(f"序号超出范围，请输入 1 到 {len(items)}。", parse_mode="md")
         item = items[index]

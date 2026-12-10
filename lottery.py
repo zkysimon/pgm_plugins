@@ -284,8 +284,8 @@ async def create_lottery(
     command="lottery",
     groups_only=True,
     need_admin=True,
-    parameters="<奖品数/人数> <关键词> <标题>\n或: 强制开奖",
-    description="在群组内举行抽奖活动（数据持久化防重启）。"
+    parameters="<奖品数/总人数> <关键词> <标题> | 强制开奖",
+    description="在当前群组或话题发起抽奖；进度在重启后保留。"
 )
 async def lottery_command(message: Message):
     """处理抽奖控制命令"""
@@ -294,20 +294,24 @@ async def lottery_command(message: Message):
     topic_id = _topic_id(message)
 
     if not args_str:
-        cmd = alias_command("lottery")
-        await message.edit(f"<b>使用方法:</b>\n"
-                           f"<code>-{cmd} 1/10 口令 抽奖标题</code>\n"
-                           f"<code>-{cmd} 强制开奖</code>", parse_mode='html')
+        cmd = html.escape(alias_command("lottery"))
+        await message.edit(f"ℹ️ <b>群内抽奖</b>\n"
+                           f"<code>-{cmd} 1/10 口令 抽奖标题</code>：发起抽奖\n"
+                           f"<code>-{cmd} 强制开奖</code>：立即开奖", parse_mode='html')
         return
 
     if args_str == "强制开奖":
         if not get_state(message.chat_id, topic_id)["start"]:
-            return await message.edit("当前没有正在进行的抽奖活动。")
+            return await message.edit("ℹ️ 当前没有进行中的抽奖。")
         await message.edit("✅ 已强制开奖。")
         return await lottery_end(message.chat_id, topic_id)
 
     if len(args) < 3:
-        return await message.edit("❌ 参数不足，需要提供 奖品/人数、关键字和标题。")
+        return await message.edit(
+            f"❌ 缺少抽奖参数。\n用法：<code>-{html.escape(alias_command('lottery'))} "
+            "&lt;奖品数/总人数&gt; &lt;关键词&gt; &lt;标题&gt;</code>",
+            parse_mode="html",
+        )
 
     num_list = args[0].split("/")
     if len(num_list) != 2:

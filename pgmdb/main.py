@@ -40,7 +40,9 @@ MISSING = object()
 
 
 class InputError(Exception):
-    pass
+    def __init__(self, reason: str, *, command: str = ""):
+        super().__init__(reason)
+        self.command = command
 
 
 @dataclass
@@ -218,7 +220,7 @@ def _mutate(action, key, raw, chat_id, account_id, command):
         return "已修改。"
 
     if action == "del" and raw:
-        raise InputError(f"用法：{command} del <键名>")
+        raise InputError("删除参数不正确。", command=f"{command} del <键名>")
     current = _known_key(key)
     new = None
     if action == "edit":
@@ -239,7 +241,7 @@ def _mutate(action, key, raw, chat_id, account_id, command):
     )
     verb = "删除" if action == "del" else "修改"
     cmd = html.escape(f"{command} {action} {key} confirm {code}")
-    return f"请在 {seconds // 60} 分钟内于此聊天确认{verb}：\n<code>{cmd}</code>"
+    return f"⚠️ 请在 {seconds // 60} 分钟内于此聊天确认{verb}：\n<code>{cmd}</code>"
 
 
 async def _remove_delete_prompt(message, change):
@@ -275,7 +277,7 @@ async def pgmdb(message: Message):
         action = args[0].lower() if args else ""
         command = "-" + alias_command("pgmdb")
         if action in ("show", "edit") and not saved:
-            return await message.edit("这个命令只允许在收藏夹使用。")
+            return await message.edit("❌ 此子命令仅限收藏夹使用。")
         if action == "list":
             title, keys = _list_keys(" ".join(args[1:]))
             await _send_quote(
@@ -283,7 +285,7 @@ async def pgmdb(message: Message):
             )
             if saved:
                 return
-            body = "键名已发到收藏夹。"
+            body = "✅ 键名已发到收藏夹。"
         elif action == "show" and len(args) == 2:
             key = args[1]
             current = _known_key(key)
@@ -299,6 +301,7 @@ async def pgmdb(message: Message):
         else:
             cmd = html.escape(command)
             body = (
+                "ℹ️ <b>SQLite 键值管理</b>\n\n"
                 f"<code>{cmd} list [键名前缀]</code>：列全部匹配键名，结果只进收藏夹\n"
                 f"<code>{cmd} show &lt;键名&gt;</code>：在收藏夹查看单项\n"
                 f"<code>{cmd} edit &lt;键名&gt; &lt;JSON&gt;</code>：在收藏夹修改\n"
@@ -306,9 +309,12 @@ async def pgmdb(message: Message):
                 "修改和删除需二次确认。请勿把密钥粘到 Telegram。"
             )
     except InputError as exc:
-        body = html.escape(str(exc))
+        body = "❌ " + html.escape(str(exc))
+        if exc.command:
+            body += f"\n用法：<code>{html.escape(exc.command)}</code>"
     except Exception:
-        body = "操作未能完成。请用 show 核对当前值；不要直接重复确认。"
+        command = html.escape("-" + alias_command("pgmdb"))
+        body = f"❌ 操作未能完成。请在收藏夹用 <code>{command} show &lt;键名&gt;</code> 核对，不要重复确认。"
     try:
         await message.edit(body, parse_mode="html", link_preview=False)
     except Exception:

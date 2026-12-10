@@ -46,8 +46,8 @@ def decode_qr(image_buffer: BytesIO) -> list:
 
 @listener(
     command="qr",
-    description="生成或解码二维码。",
-    parameters="<文本内容> 或 回复图片/文本"
+    description="将文字转成二维码，或识别回复的图片与贴纸中的二维码。",
+    parameters="[文字]"
 )
 async def qr_code_manager(message: Message):
     """主处理函数，根据上下文自动编码或解码"""
@@ -80,7 +80,7 @@ async def qr_code_manager(message: Message):
                 result_text = "\n\n".join(f"<code>{html.escape(data)}</code>" for data in decoded_data)
                 await message.edit(f"✅ <b>成功解码二维码:</b>\n\n{result_text}", parse_mode='html')
             else:
-                await message.edit("🤷‍♀️ 未在此图片中识别到二维码。")
+                await message.edit("ℹ️ 这张图片中未识别到二维码。")
         except Exception as e:
             await message.edit(f"❌ <b>解码失败:</b>\n<code>{html.escape(str(e))}</code>", parse_mode='html')
         return
@@ -98,9 +98,8 @@ async def qr_code_manager(message: Message):
 
     # 4. 如果没有任何有效输入，显示帮助信息
     await message.edit(
-        "ℹ️ <b>QR 工具使用方法:</b>\n\n"
-        f"• <code>-{html.escape(alias_command('qr'))} &lt;文本&gt;</code>\n  (将文本转为二维码)\n\n"
-        f"• 回复文本消息使用 <code>-{html.escape(alias_command('qr'))}</code>\n  (将消息内容转为二维码)\n\n"
-        f"• 回复图片/贴纸使用 <code>-{html.escape(alias_command('qr'))}</code>\n  (解码图中的二维码)",
+        "ℹ️ <b>二维码</b>\n\n"
+        f"<code>-{html.escape(alias_command('qr'))} &lt;文字&gt;</code>：生成二维码\n"
+        f"<code>-{html.escape(alias_command('qr'))}</code>：回复文字生成二维码；回复图片或贴纸识别二维码",
         parse_mode='html'
     )

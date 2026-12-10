@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import contextlib
 import asyncio
+import html
 import shutil
 import os
 import zipfile
@@ -338,9 +339,15 @@ async def sticker_add(message: Message):
     # 无回复时：显示帮助或设置贴纸包
     if not message.parameter:
         pack_name = StickerObject.get_custom_pack()
-        text = f"ℹ️ 当前自定义贴纸包: `{pack_name}`" if pack_name else "ℹ️ 未设置自定义贴纸包。"
-        text += f"\n\n**用法:**\n- `-{alias_command('s')} <贴纸包名>`\n- `-{alias_command('s')} cancel`"
-        return await message.edit(text)
+        command = html.escape(alias_command("s"))
+        current = f"当前自定义贴纸包：<code>{html.escape(pack_name)}</code>" if pack_name else "未设置自定义贴纸包。"
+        text = (
+            "ℹ️ <b>贴纸包设置</b>\n\n"
+            f"{current}\n\n"
+            f"<code>-{command} &lt;贴纸包名&gt;</code>：选择贴纸包\n"
+            f"<code>-{command} cancel</code>：恢复默认"
+        )
+        return await message.edit(text, parse_mode="html")
 
     cmd = message.parameter[0]
 

@@ -32,8 +32,8 @@ def _is_real_reply(message: Message) -> bool:
 
 
 @listener(command="grptime",
-          description="查询用户入群时间（仅限群组）",
-          parameters="(可选) 回复用户 (可选) 开始排名 结束排名")
+          description="查询群成员入群时间。回复某位成员可查单人；否则按排名统计（默认前 5 名）。",
+          parameters="[起始排名] [结束排名]")
 async def join_time(message: Message):
     """查询用户入群时间。"""
     if message.is_private:
@@ -70,7 +70,7 @@ async def join_time(message: Message):
         except Exception:
             await message.edit(f"获取用户 {user_mention} 的入群时间时出错（可能已退群）。", parse_mode='html')
     else:
-        await message.edit("⏳ 正在统计群成员入群时间分布，请稍候...")
+        await message.edit("⏳ 正在统计群成员入群时间…")
         join_month_counts = defaultdict(int)
         join_times = []
 
@@ -118,7 +118,7 @@ async def join_time(message: Message):
 
                 await message.edit(result, parse_mode='html')
             else:
-                await message.edit("无法获取群成员入群时间信息。")
+                await message.edit("ℹ️ 未查到群成员入群时间。")
         except Exception as e:
             await message.edit(f"❌ <b>统计时发生错误：</b>\n<code>{html.escape(str(e))}</code>", parse_mode='html')
         return

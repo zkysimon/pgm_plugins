@@ -234,10 +234,10 @@ async def _send_report(message: Message, report: str):
         await message.client.send_file(
             message.chat_id,
             path,
-            caption="msginfo report",
+            caption="消息字段报告",
             reply_to=_topic_id(message) or getattr(message, "reply_to_msg_id", None),
         )
-        await message.edit("msginfo report is too long; sent as txt file.")
+        await message.edit("ℹ️ 报告超过消息长度限制，已作为 TXT 文件发送。")
     finally:
         if path and os.path.exists(path):
             os.remove(path)
@@ -248,8 +248,7 @@ async def _send_report(message: Message, report: str):
     outgoing=True,
     command="msginfo",
     need_admin=True,
-    description="Dump target message fields for debugging.",
-    parameters="reply to a message",
+    description="查看 Telegram 消息字段，便于调试。回复消息时查看被回复的消息，否则查看命令消息本身。",
 )
 async def msginfo(message: Message):
     target = None

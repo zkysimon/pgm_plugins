@@ -70,7 +70,7 @@ class Config:
 
 async def _send_usage(message: Message, command: str, usage: str):
     await message.edit(
-        f"<b>用法:</b> <code>-{html.escape(alias_command('openai'))} {command} {usage}</code>",
+        f"<b>用法：</b> <code>-{html.escape(alias_command('openai'))} {html.escape(command)} {html.escape(usage)}</code>",
         parse_mode="html",
     )
 
@@ -2007,7 +2007,7 @@ async def _handle_rich_msg(message: Message, args: str):
     status = "开启" if _is_rich_msg_enabled() else "关闭"
     await message.edit(
         f"<b>富文本 rich_msg 当前状态:</b> <code>{status}</code>\n"
-        f"<b>用法:</b> <code>-{html.escape(alias_command('openai'))} rich_msg [on|off]</code>",
+        f"<b>用法：</b> <code>-{html.escape(alias_command('openai'))} rich_msg [on|off]</code>",
         parse_mode="html",
     )
 
@@ -2405,14 +2405,14 @@ async def _handle_image(message: Message, args: str):
     description=f"""
 OpenAI 兼容 API 插件。支持聊天、视觉识图、生图、上下文和提示词管理。
 
-核心功能:
+核心功能：
 - `-{alias_command('openai')} [query]`: 与模型聊天，默认携带被回复消息及其上游回复链；已添加的 MCP 工具会按需调用。
 - `-{alias_command('openai')} [prompt]` + 直接发送图片: 让模型识别/分析图片。
 - `-{alias_command('openai')} [prompt]` + 回复消息: 自动读取被回复消息及其上游回复链的文本/图片，并与补充要求一起提问。
 - `-{alias_command('openai')} max_tokens [number]`: 设置最大输出 token 数，当前硬上限 1024。
 - `-{alias_command('openai')} image [prompt]`: 走图像接口生图（`/images/generations`，有参考图则 `/images/edits`）。支持引用回复链文本/图片作为参考。
 
-设置:
+设置：
 - `-{alias_command('openai')} settings`: 显示当前配置。
 - `-{alias_command('openai')} set_api_key [key]`: 设置 API 密钥。
 - `-{alias_command('openai')} set_base_url [url]`: 设置 OpenAI 兼容接口地址。留空则恢复默认。
@@ -2429,19 +2429,19 @@ OpenAI 兼容 API 插件。支持聊天、视觉识图、生图、上下文和�
 - `-{alias_command('openai')} model set image [name]`: 设置生图模型。
 - `-{alias_command('openai')} model list`: 获取可用模型列表（前提是服务端支持）。
 
-提示词管理:
+提示词管理：
 - `-{alias_command('openai')} prompt list`
 - `-{alias_command('openai')} prompt add [name] [prompt]`
 - `-{alias_command('openai')} prompt add [name]` + 回复一个 `.md/.txt` 文件导入提示词
 - `-{alias_command('openai')} prompt del [name]`
 - `-{alias_command('openai')} prompt set [name]`
 
-上下文管理:
+上下文管理：
 - `-{alias_command('openai')} context [on|off]`: 开关上下文（每个聊天的历史独立保存）
 - `-{alias_command('openai')} context clear`: 清除当前聊天的历史
 - `-{alias_command('openai')} context show`: 查看当前聊天的历史
 """,
-    parameters="[命令] [参数]",
+    parameters="[问题或子命令] [参数]",
 )
 async def openai_plugin(message: Message):
     parts = message.arguments.split(maxsplit=1)

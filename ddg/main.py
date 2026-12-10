@@ -50,7 +50,7 @@ async def edit_html(message: Message, text: str) -> None:
     await message.edit(text, parse_mode="html", link_preview=False)
 
 
-@listener(command="ddg", description="DuckDuckGo 临时邮箱工具")
+@listener(command="ddg", description="生成 DuckDuckGo 邮箱别名；首次使用需登录。", parameters="[login <用户名> [验证码]]")
 async def ddg_mail(message: Message):
     args = (message.arguments or "").strip()
 
@@ -59,7 +59,7 @@ async def ddg_mail(message: Message):
         parts = args.split()
 
         if len(parts) < 2:
-            await edit_html(message, f"❌ 用法：<code>-{html.escape(alias_command('ddg'))} login 用户名 [otp]</code>")
+            await edit_html(message, f"❌ 缺少 DuckDuckGo 用户名。\n用法：<code>-{html.escape(alias_command('ddg'))} login &lt;用户名&gt; [验证码]</code>")
             return
 
         user = parts[1]
@@ -91,7 +91,7 @@ async def ddg_mail(message: Message):
                 response.raise_for_status()
                 ot_token = response.json().get("token")
                 if not ot_token:
-                    await edit_html(message, "❌ OTP 错误")
+                    await edit_html(message, "❌ 验证码无效。")
                     return
 
                 # 临时 token → API token
@@ -103,7 +103,7 @@ async def ddg_mail(message: Message):
                 token = response.json()["user"]["access_token"]
 
             save_token(token)
-            await edit_html(message, "✅ 登录成功，Token 已保存")
+            await edit_html(message, "✅ 登录成功，凭据已保存。")
         except Exception as e:
             await edit_html(message, f"❌ 登录失败：<code>{html.escape(str(e))}</code>")
         return
@@ -111,7 +111,7 @@ async def ddg_mail(message: Message):
     # ================= 获取邮箱 =================
     token = load_token()
     if not token:
-        await edit_html(message, f"❌ 尚未登录，请先使用 <code>-{html.escape(alias_command('ddg'))} login 用户名</code>")
+        await edit_html(message, f"❌ 尚未登录 DuckDuckGo。\n用法： <code>-{html.escape(alias_command('ddg'))} login &lt;用户名&gt;</code>")
         return
 
     try:
