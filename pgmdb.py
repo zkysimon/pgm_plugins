@@ -5,18 +5,14 @@ import hashlib
 import html
 import json
 import math
-import os
 import pickle
 import re
 import secrets
-import stat
-import tempfile
 import time
 from dataclasses import dataclass
 
 from telethon.tl.types import MessageEntityBlockquote, MessageEntityCode
 
-from pagermaid.config import DATA_PATH
 from pagermaid.enums import Message
 from pagermaid.listener import listener
 from pagermaid.services import sqlite
@@ -26,7 +22,6 @@ MESSAGE_LIMIT = 4000
 MAX_CODE_LINES = 99
 CONFIRM_SECONDS = 120
 MAX_JSON = 3000
-MAX_SNAPSHOT = 8 * 1024 * 1024
 KEY_LIMIT = 160
 SECRET_NAME = re.compile(
     r"(?i)(api[_ .-]*key|access[_ .-]*key|private[_ .-]*key|secret|token|password|"
@@ -117,32 +112,9 @@ def _parse_json(raw):
     return _safe_json(value, hide=False)
 
 
-def _snapshot(value):
-    # SqliteDict 本身使用 pickle。备份只在本机写入，不从聊天读取或反序列化。
-    data = pickle.dumps(value, protocol=4)
-    if len(data) > MAX_SNAPSHOT:
-        raise InputError("此值过大，无法安全备份；未更改。")
-    return data
-
-
-def _save_backup(key, snapshot):
-    """原子保存最近一次修改/删除的旧值；无法备份时不写数据库。"""
-    folder = DATA_PATH / "pgmdb"
-    folder.mkdir(mode=0o700, exist_ok=True)
-    mode = folder.lstat().st_mode
-    if not stat.S_ISDIR(mode) or mode & 0o077:
-        raise OSError("pgmdb backup directory is not private")
-    tmp = None
-    try:
-        with tempfile.NamedTemporaryFile(dir=folder, prefix=".backup-", delete=False) as f:
-            tmp = f.name
-            pickle.dump((key, snapshot), f, protocol=4)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, folder / "last-change.pickle")
-    finally:
-        if tmp and os.path.exists(tmp):
-            os.unlink(tmp)
+def _fingerprint(value):
+    """只留内存指纹，用于拒绝确认期间已变更的键。"""
+    return hashlib.sha256(pickle.dumps(value, protocol=4)).digest()
 
 
 def _display(value):
@@ -232,15 +204,13 @@ def _mutate(action, key, raw, chat_id, account_id):
         ) or not secrets.compare_digest(change.code, code):
             raise InputError("确认码无效或已过期，请重新发起操作。")
         pending = None
-        current = _snapshot(_known_key(key))
-        if hashlib.sha256(current).digest() != change.fingerprint:
+        if _fingerprint(_known_key(key)) != change.fingerprint:
             raise InputError("这个键已被其他操作修改，请重新查看后再试。")
-        _save_backup(key, current)
         if action == "del":
             del sqlite[key]
-            return "已删除。旧值已备份到本机。"
+            return "已删除。"
         sqlite[key] = change.new
-        return "已修改。旧值已备份到本机。"
+        return "已修改。"
 
     if action == "del" and raw:
         raise InputError("用法：-pgmdb del <键名>")
@@ -253,13 +223,13 @@ def _mutate(action, key, raw, chat_id, account_id):
         new = _parse_json(raw)
         if type(current) != type(new):
             raise InputError(f"新值须保持原类型（{type(current).__name__}）。")
-        if _snapshot(current) == _snapshot(new):
+        if _fingerprint(current) == _fingerprint(new):
             return "值没有变化，未写入。"
 
     code = secrets.token_hex(4)
     pending = Pending(
         action, key, chat_id, account_id, code, now + CONFIRM_SECONDS,
-        hashlib.sha256(_snapshot(current)).digest(), new,
+        _fingerprint(current), new,
     )
     verb = "删除" if action == "del" else "修改"
     cmd = html.escape(f"-pgmdb {action} {key} confirm {code}")
