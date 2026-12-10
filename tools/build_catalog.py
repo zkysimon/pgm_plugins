@@ -28,7 +28,7 @@ PLUGINS = {
     "msginfo": (1.01, "utility", "查看消息字段用于调试"),
     "mtts": (1.02, "media", "微软 Edge 文本转语音"),
     "music": (1.02, "media", "音乐搜索工具"),
-    "newspaper": (1.05, "media", "生成群聊复古报纸"),
+    "newspaper": (1.06, "media", "生成群聊复古报纸"),
     "note": (1.02, "utility", "保存、删除和读取笔记"),
     "pgmdb": (1.05, "utility", "查看并管理 PagerMaid SQLite 键值"),
     "pgm_openai": (1.02, "utility", "OpenAI 兼容对话与生图"),

@@ -200,10 +200,10 @@
     },
     {
       "name": "newspaper",
-      "version": 1.05,
+      "version": 1.06,
       "section": "media",
       "maintainer": "zkysimon",
-      "size": "67220 B",
+      "size": "67209 B",
       "supported": true,
       "des": "生成群聊复古报纸",
       "des-short": "生成群聊复古报纸",
