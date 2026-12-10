@@ -30,6 +30,7 @@ PLUGINS = {
     "music": (1.0, "media", "音乐搜索工具"),
     "newspaper": (1.01, "media", "生成群聊复古报纸"),
     "note": (1.0, "utility", "保存、删除和读取笔记"),
+    "pgmdb": (1.0, "utility", "查看并管理 PagerMaid SQLite 键值"),
     "pgm_openai": (1.0, "utility", "OpenAI 兼容对话与生图"),
     "pmcaptcha": (1.0, "admin", "私聊入群验证管理"),
     "qr": (1.0, "utility", "生成或解码二维码"),

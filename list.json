@@ -232,6 +232,17 @@
       "des_short": "OpenAI 兼容对话与生图"
     },
     {
+      "name": "pgmdb",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "10471 B",
+      "supported": true,
+      "des": "查看并管理 PagerMaid SQLite 键值",
+      "des-short": "查看并管理 PagerMaid SQLite 键值",
+      "des_short": "查看并管理 PagerMaid SQLite 键值"
+    },
+    {
       "name": "pmcaptcha",
       "version": 1.0,
       "section": "admin",

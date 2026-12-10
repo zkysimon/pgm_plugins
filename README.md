@@ -28,3 +28,14 @@ git_source: "https://raw.githubusercontent.com/zkysimon/pgm_plugins/main/"
 python3 tools/build_catalog.py
 python3 tools/build_catalog.py --check
 ```
+
+## SQLite 键值管理（pgmdb）
+
+仅接受本人发出的命令，不允许 sudo 代用。操作的是 PagerMaid 管理的现有键值，不包含 Telegram 会话库。
+
+- `-pgmdb list [页码] [键名前缀]`：列出键名，不读取值。在其它聊天执行时，实际名单只发到收藏夹。
+- `-pgmdb show <键名>`：在收藏夹查看单项 JSON；常见密钥和令牌字段会隐藏。
+- `-pgmdb edit <键名> <JSON>`：只在收藏夹修改现有键。文本请加双引号，并保持原数据类型；不要用此命令传密钥。
+- `-pgmdb del <键名>`：可在其它聊天执行，只删除该键，不回显旧值。
+
+修改和删除都要在原聊天两分钟内发出提示里的确认命令。写入前会在本机 `data/pgmdb/last-change.pickle` 留存最近一次变更的旧值；文件可能含敏感数据，不要分享。
