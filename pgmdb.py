@@ -14,7 +14,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 
-from telethon.tl.types import MessageEntityBlockquote
+from telethon.tl.types import MessageEntityBlockquote, MessageEntityCode
 
 from pagermaid.config import DATA_PATH
 from pagermaid.enums import Message
@@ -22,6 +22,8 @@ from pagermaid.listener import listener
 from pagermaid.services import sqlite
 
 MESSAGE_LIMIT = 4000
+# 给一条外层折叠引用留出一个实体，其余用于逐行复制。
+MAX_CODE_LINES = 99
 CONFIRM_SECONDS = 120
 MAX_JSON = 3000
 MAX_SNAPSHOT = 8 * 1024 * 1024
@@ -153,23 +155,24 @@ def _display(value):
 def _list_keys(prefix):
     entries = sorted(key for key in sqlite.keys() if isinstance(key, str) and key.startswith(prefix))
     lines = [json.dumps(key, ensure_ascii=False)
-             if any(ord(ch) < 32 or ord(ch) == 127 for ch in key) else key
+             if not key or key != key.strip() or any(ord(ch) < 32 or ord(ch) == 127 for ch in key) else key
              for key in entries]
-    return f"键名 · {len(entries)} 项", "\n".join(lines) or "没有匹配的键。"
+    return f"键名 · {len(entries)} 项", "\n".join(lines)
 
 
 def _utf16(value):
     return len(value.encode("utf-16-le")) // 2
 
 
-def _quote_parts(title, content):
-    """只在超过 Telegram 消息长度时拆分，优先在整行末尾断开。"""
+def _quote_parts(title, content, *, code_lines=False):
+    """超出消息长度或格式数量预算时自动续发，优先在整行断开。"""
     heading = title + "\n"
     start = 0
     while start < len(content):
         bound = MESSAGE_LIMIT - _utf16(heading)
         stop, used = start, 0
         last_break = start
+        line_count = 0
         while stop < len(content):
             char = content[stop]
             size = 2 if ord(char) > 0xffff else 1
@@ -177,21 +180,35 @@ def _quote_parts(title, content):
                 break
             used += size
             if char == "\n" and stop > start:
+                if code_lines:
+                    line_count += 1
+                    if line_count == MAX_CODE_LINES:
+                        break
                 last_break = stop
             stop += 1
         if stop < len(content) and content[stop] != "\n" and last_break > start:
             stop = last_break
         body = content[start:stop]
         start = stop + (stop < len(content) and content[stop] == "\n")
-        entities = [MessageEntityBlockquote(
-            offset=_utf16(heading), length=_utf16(body), collapsed=True,
-        )]
+        quoted = body.rstrip()
+        offset = _utf16(heading)
+        entities = []
+        if quoted:
+            entities.append(MessageEntityBlockquote(
+                offset=offset, length=_utf16(quoted), collapsed=True,
+            ))
+        if code_lines:
+            for line in quoted.split("\n"):
+                size = _utf16(line)
+                if size:
+                    entities.append(MessageEntityCode(offset=offset, length=size))
+                offset += size + 1  # 换行留在代码实体外，只复制本行键名。
         yield heading + body, entities
         heading = ""
 
 
-async def _send_quote(message, title, content, *, edit_first):
-    for body, entities in _quote_parts(title, content):
+async def _send_quote(message, title, content, *, edit_first, code_lines=False):
+    for body, entities in _quote_parts(title, content, code_lines=code_lines):
         options = {"formatting_entities": entities, "link_preview": False}
         if edit_first:
             await message.edit(body, **options)
@@ -273,7 +290,9 @@ async def pgmdb(message: Message):
             return await message.edit("这个命令只允许在收藏夹使用。")
         if action == "list":
             title, keys = _list_keys(" ".join(args[1:]))
-            await _send_quote(message, title, keys, edit_first=saved)
+            await _send_quote(
+                message, title, keys or "没有匹配的键。", edit_first=saved, code_lines=bool(keys),
+            )
             if saved:
                 return
             body = "键名已发到收藏夹。"

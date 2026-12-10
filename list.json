@@ -233,10 +233,10 @@
     },
     {
       "name": "pgmdb",
-      "version": 1.01,
+      "version": 1.02,
       "section": "utility",
       "maintainer": "zkysimon",
-      "size": "11449 B",
+      "size": "12311 B",
       "supported": true,
       "des": "查看并管理 PagerMaid SQLite 键值",
       "des-short": "查看并管理 PagerMaid SQLite 键值",
