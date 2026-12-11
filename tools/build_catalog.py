@@ -36,7 +36,7 @@ PLUGINS = {
     "qr": (1.02, "utility", "生成或解码二维码"),
     "quote": (1.03, "media", "把对话渲染成贴纸"),
     "rate": (1.02, "utility", "查询汇率"),
-    "speedtest": (1.03, "utility", "使用 Speedtest CLI 测速"),
+    "speedtest": (1.04, "utility", "使用 Speedtest CLI 测速"),
     "sticker": (1.03, "media", "贴纸包与贴纸转换工具"),
 }
 

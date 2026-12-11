@@ -5,6 +5,7 @@ import tarfile
 import asyncio
 import html
 from io import BytesIO
+from urllib.parse import urlsplit
 
 from pagermaid.listener import listener
 from pagermaid.enums import Message
@@ -41,6 +42,54 @@ async def run_command(command: list) -> bytes:
     if process.returncode != 0:
         raise RuntimeError(stderr.decode('utf-8', errors='ignore').strip())
     return stdout
+
+
+RESULT_IMAGE_LIMIT = 2 * 1024 * 1024
+RESULT_PIXEL_LIMIT = 4_000_000
+
+
+def _fill_transparent_corners(content: bytes) -> BytesIO:
+    from PIL import Image
+
+    with Image.open(BytesIO(content), formats=["PNG"]) as original:
+        if original.width * original.height > RESULT_PIXEL_LIMIT:
+            raise ValueError("测速图片尺寸超出限制。")
+        rgba = original.convert("RGBA")
+    # Ookla 的卡片外框是深灰色。只合成透明像素，不重画文字和数据。
+    background = Image.new("RGB", rgba.size, "#202020")
+    background.paste(rgba, mask=rgba.getchannel("A"))
+    output = BytesIO()
+    output.name = "speedtest.png"
+    background.save(output, format="PNG")
+    output.seek(0)
+    return output
+
+
+async def _prepare_result_photo(url: str) -> str | BytesIO:
+    try:
+        parsed = urlsplit(url)
+        if (parsed.scheme != "https"
+                or parsed.netloc not in {"www.speedtest.net", "speedtest.net"}
+                or not parsed.path.startswith("/result/")
+                or not parsed.path.endswith(".png")):
+            return url
+
+        timeout = aiohttp.ClientTimeout(total=8)
+        async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
+            async with session.get(url, allow_redirects=False) as response:
+                response.raise_for_status()
+                if response.status != 200:
+                    return url
+                content = bytearray()
+                async for chunk in response.content.iter_chunked(64 * 1024):
+                    if len(content) + len(chunk) > RESULT_IMAGE_LIMIT:
+                        raise ValueError("测速图片文件过大。")
+                    content.extend(chunk)
+        return await asyncio.to_thread(_fill_transparent_corners, bytes(content))
+    except Exception as exc:
+        # 补角失败时仍按旧方式发送 Ookla 原图，保留测速结果。
+        logs.warning("Speedtest 图片补角失败：%s", type(exc).__name__)
+        return url
 
 
 @listener(command="st",
@@ -130,10 +179,10 @@ async def speedtest(message: Message):
         )
         result_image_url = data.get('result', {}).get('url') + ".png"
 
-        # 【代码修正处】使用 send_file 替代 send_photo
+        result_photo = await _prepare_result_photo(result_image_url)
         await message.client.send_file(
             message.chat_id,
-            file=result_image_url,
+            file=result_photo,
             caption=content,
             parse_mode='html',
             reply_to=message.id  # 回复原始命令

@@ -288,10 +288,10 @@
     },
     {
       "name": "speedtest",
-      "version": 1.03,
+      "version": 1.04,
       "section": "utility",
       "maintainer": "zkysimon",
-      "size": "6.063 kb",
+      "size": "8.108 kb",
       "supported": true,
       "des": "使用 Speedtest CLI 测速",
       "des-short": "使用 Speedtest CLI 测速",
