@@ -58,7 +58,7 @@ def main():
             "version": version,
             "section": section,
             "maintainer": MAINTAINER,
-            "size": f"{len(content)} B",
+            "size": f"{len(content) / 1000} kb",
             "supported": True,
             "des": description,
             "des-short": description,
