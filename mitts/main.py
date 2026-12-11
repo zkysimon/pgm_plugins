@@ -336,7 +336,7 @@ async def mitts(msg: Message):
             )
 
         config = config_check()
-        await msg.edit("🎙️ 正在生成语音...")
+        await msg.edit("⏳ 正在生成语音…")
 
         tmp_path = await _synthesize(msg, config, text)
         if not tmp_path:

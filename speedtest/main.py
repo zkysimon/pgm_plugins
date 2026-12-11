@@ -8,7 +8,7 @@ from io import BytesIO
 
 from pagermaid.listener import listener
 from pagermaid.enums import Message
-from pagermaid.utils import pip_install, alias_command
+from pagermaid.utils import pip_install, alias_command, logs
 
 # 确保 aiohttp 依赖已安装
 try:
@@ -55,7 +55,7 @@ async def speedtest(message: Message):
     arg = message.parameter[0] if message.parameter else None
 
     if not os.path.exists(speedtest_bin_path):
-        await message.edit("📥 首次运行，正在下载 Speedtest CLI...")
+        await message.edit("⏳ 首次运行，正在下载 Speedtest CLI…")
         arch = os.uname().machine
         if arch == "aarch64":
             arch = "aarch64"
@@ -78,8 +78,8 @@ async def speedtest(message: Message):
                 raise FileNotFoundError("解压失败，未找到 'speedtest' 文件。")
 
         except Exception as e:
-            return await message.edit(f"❌ 下载 Speedtest CLI 失败: <code>{html.escape(str(e))}</code>",
-                                      parse_mode='html')
+            logs.warning("Speedtest CLI 下载或解压失败：%s", type(e).__name__)
+            return await message.edit("❌ 无法准备 Speedtest CLI，请检查网络和插件目录权限后重试。")
 
     base_command = [speedtest_bin_path, "--format=json-pretty", "--progress=no", "--accept-license", "--accept-gdpr"]
 
@@ -90,9 +90,9 @@ async def speedtest(message: Message):
             output = await run_command(command)
             servers = json.loads(output)["servers"]
 
-            content = "<b>SPEEDTEST 服务器列表</b>\n\n"
+            content = "ℹ️ <b>Speedtest 服务器列表</b>\n\n"
             for s in servers:
-                content += f"• <code>{s['id']}</code>: {s['name']} - {s['location']} ({s['country']})\n"
+                content += f"• <code>{html.escape(str(s['id']))}</code>：{html.escape(s['name'])} · {html.escape(s['location'])}（{html.escape(s['country'])}）\n"
             # 消息过长可能会发送失败，进行截断处理
             if len(content) > 4096:
                 content = content[:4090] + "\n..."
@@ -100,7 +100,8 @@ async def speedtest(message: Message):
         except (json.JSONDecodeError, KeyError):
             await message.edit("❌ 解析服务器列表失败。")
         except Exception as e:
-            await message.edit(f"❌ 获取服务器列表失败: <code>{html.escape(str(e))}</code>", parse_mode='html')
+            logs.warning("Speedtest 获取服务器列表失败：%s", type(e).__name__)
+            await message.edit("❌ 无法获取服务器列表，请稍后重试。")
         return
 
     await message.edit("⏳ 正在测速…")
@@ -111,19 +112,18 @@ async def speedtest(message: Message):
 
         output = await run_command(command)
         data = json.loads(output)
-    except json.JSONDecodeError:
-        error_output = output.decode("utf-8", errors="ignore")
-        return await message.edit(
-            f'❌ 测速失败，无法解析返回结果。\n<b>原始输出:</b>\n<code>{html.escape(error_output)}</code>',
-            parse_mode='html')
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        logs.warning("Speedtest CLI 返回无法解析的结果：%s", type(exc).__name__)
+        return await message.edit("❌ 无法读取测速结果，请稍后重试。")
     except Exception as e:
-        return await message.edit(f"❌ 测速失败: <code>{html.escape(str(e))}</code>", parse_mode='html')
+        logs.warning("Speedtest 运行失败：%s", type(e).__name__)
+        return await message.edit("❌ 测速未完成，请检查网络后重试。")
 
     try:
         content = (
-            f"<b>🚀 Speedtest 测速结果</b>\n\n"
-            f"<b>ISP:</b> {data.get('isp', 'N/A')}\n"
-            f"<b>服务器:</b> {data['server']['name']} - {data['server']['location']} ({data['server']['country']})\n"
+            f"✅ <b>Speedtest 测速结果</b>\n\n"
+            f"<b>运营商：</b>{html.escape(data.get('isp') or '未知')}\n"
+            f"<b>服务器：</b>{html.escape(data['server']['name'])} · {html.escape(data['server']['location'])}（{html.escape(data['server']['country'])}）\n"
             f"<b>延迟:</b> {data['ping']['latency']:.2f} ms | <b>抖动:</b> {data['ping']['jitter']:.2f} ms\n\n"
             f"<b>⬇️ 下载:</b> {convert_size(data['download']['bandwidth'], suffix='B/s')}\n"
             f"<b>⬆️ 上传:</b> {convert_size(data['upload']['bandwidth'], suffix='B/s')}"
@@ -142,4 +142,5 @@ async def speedtest(message: Message):
     except (KeyError, TypeError):
         await message.edit("❌ 解析测速结果时出错，数据格式可能已更改。")
     except Exception as e:
-        await message.edit(f"❌ 发送结果时出错: <code>{html.escape(str(e))}</code>", parse_mode='html')
+        logs.warning("Speedtest 发送结果失败：%s", type(e).__name__)
+        await message.edit("❌ 无法发送测速结果，请稍后重试。")

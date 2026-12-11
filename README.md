@@ -23,7 +23,7 @@ git_source: "https://raw.githubusercontent.com/zkysimon/pgm_plugins/main/"
 - 群管理：[aban](aban/README.md)、[atadmin](atadmin/README.md)、[getdel](getdel/README.md)、[grptime](grptime/README.md)、[pmcaptcha](pmcaptcha/README.md)
 - 聊天工具：[antisticker](antisticker/README.md)、[dd](dd/README.md)、[dme](dme/README.md)、[fy](fy/README.md)、[lottery](lottery/README.md)
 - 媒体工具：[autocaption](autocaption/README.md)、[emoji_kitchen](emoji_kitchen/README.md)、[mitts](mitts/README.md)、[mtts](mtts/README.md)、[music](music/README.md)、[newspaper](newspaper/README.md)、[quote](quote/README.md)、[sticker](sticker/README.md)
-- 实用工具：[bin](bin/README.md)、[ddg](ddg/README.md)、[info](info/README.md)、[msginfo](msginfo/README.md)、[note](note/README.md)、[pgm_openai](pgm_openai/README.md)、[pgmdb](pgmdb/README.md)、[qr](qr/README.md)、[rate](rate/README.md)、[speedtest_cn](speedtest_cn/README.md)
+- 实用工具：[bin](bin/README.md)、[ddg](ddg/README.md)、[info](info/README.md)、[msginfo](msginfo/README.md)、[note](note/README.md)、[pgm_openai](pgm_openai/README.md)、[pgmdb](pgmdb/README.md)、[qr](qr/README.md)、[rate](rate/README.md)、[speedtest](speedtest/README.md)
 
 ## 维护
 

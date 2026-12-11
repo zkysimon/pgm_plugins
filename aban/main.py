@@ -624,7 +624,7 @@ async def show_main_help(client, message: Message):
 
 async def _do_refresh_groups(client, message: Message):
     """刷新群组缓存的内部实现"""
-    status = await smart_edit(message, "🔄 正在刷新群组缓存...", 0)
+    status = await smart_edit(message, "⏳ 正在刷新群组缓存...", 0)
     try:
         groups = await get_managed_groups(client, force_refresh=True)
         await smart_edit(status, f"✅ 刷新完成，管理群组数：{len(groups)}")
@@ -650,7 +650,7 @@ async def super_ban(client, message: Message):
 
     reason = _reason_from(extra_args, "跨群违规")
     display = format_user(user, uid)
-    status = await smart_edit(message, "🌐 正在获取管理群组列表...", 0)
+    status = await smart_edit(message, "⏳ 正在获取管理群组列表...", 0)
     try:
         groups = await get_managed_groups(client)
         if not groups:
@@ -661,7 +661,7 @@ async def super_ban(client, message: Message):
 
         await smart_edit(
             status,
-            f"🌐 正在批量封禁 {display}...\n📊 目标群组：{len(groups)} 个",
+            f"⏳ 正在批量封禁 {display}...\n📊 目标群组：{len(groups)} 个",
             0,
         )
 
@@ -717,7 +717,7 @@ async def super_unban(client, message: Message):
         return
 
     display = format_user(user, uid)
-    status = await smart_edit(message, "🌐 正在获取管理群组...", 0)
+    status = await smart_edit(message, "⏳ 正在获取管理群组...", 0)
 
     try:
         groups = await get_managed_groups(client)
@@ -727,7 +727,7 @@ async def super_unban(client, message: Message):
         user_entity = user or await safe_get_entity(client, uid)
         await smart_edit(
             status,
-            f"🌐 正在批量解封 {display}...\n📊 目标群组：{len(groups)} 个",
+            f"⏳ 正在批量解封 {display}...\n📊 目标群组：{len(groups)} 个",
             0,
         )
 
@@ -773,7 +773,7 @@ async def kick_user(client, message: Message):
     reason = _reason_from(extra_args, "广告")
     display = format_user(user, uid)
 
-    status = await smart_edit(message, f"🚪 正在踢出 {display}...", 0)
+    status = await smart_edit(message, f"⏳ 正在踢出 {display}...", 0)
 
     target_is_admin, has_perm = await check_admin_and_permissions(client, message.chat_id, uid)
     if target_is_admin:
@@ -820,7 +820,7 @@ async def ban_user(client, message: Message):
     reason = _reason_from(extra_args, "广告")
     display = format_user(user, uid)
 
-    status = await smart_edit(message, f"🚫 正在封禁 {display}...", 0)
+    status = await smart_edit(message, f"⏳ 正在封禁 {display}...", 0)
 
     target_is_admin, has_perm = await check_admin_and_permissions(client, message.chat_id, uid)
     if target_is_admin:
@@ -859,7 +859,7 @@ async def unban_user(client, message: Message):
         return
     display = format_user(user, uid)
 
-    status = await smart_edit(message, f"🔓 正在解封 {display}...", 0)
+    status = await smart_edit(message, f"⏳ 正在解封 {display}...", 0)
 
     if not await check_permissions(client, message.chat_id):
         return await smart_edit(status, "❌ 权限不足")
@@ -893,7 +893,7 @@ async def mute_user(client, message: Message):
     minutes, reason = _mute_params(extra_args)
 
     display = format_user(user, uid)
-    status = await smart_edit(message, f"🤐 正在禁言 {display}...", 0)
+    status = await smart_edit(message, f"⏳ 正在禁言 {display}...", 0)
 
     target_is_admin, has_perm = await check_admin_and_permissions(client, message.chat_id, uid)
     if target_is_admin:
@@ -937,7 +937,7 @@ async def unmute_user(client, message: Message):
         return
     display = format_user(user, uid)
 
-    status = await smart_edit(message, f"🔊 正在解除禁言 {display}...", 0)
+    status = await smart_edit(message, f"⏳ 正在解除禁言 {display}...", 0)
 
     if not await check_permissions(client, message.chat_id):
         return await smart_edit(status, "❌ 权限不足")

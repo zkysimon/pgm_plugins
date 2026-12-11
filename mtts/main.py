@@ -385,7 +385,7 @@ async def _handle(msg: Message) -> None:
         if not tail:
             return await msg.edit(
                 f"❌ 请提供关键字，例如 <code>-{html.escape(alias_command('mtts'))} list zh-CN</code>", parse_mode="html")
-        await msg.edit(f"正在查找包含 <code>{html.escape(tail)}</code> 的音色...", parse_mode="html")
+        await msg.edit(f"⏳ 正在查找包含 <code>{html.escape(tail)}</code> 的音色…", parse_mode="html")
         module, error = await ensure_edge_tts()
         if module is None:
             return await msg.edit(f"❌ <b>edge-tts 不可用</b>\n<code>{html.escape(error)}</code>",
@@ -405,7 +405,7 @@ async def _handle(msg: Message) -> None:
     if len(text) > _MAX_TEXT:
         text = text[:_MAX_TEXT]
 
-    await msg.edit("🎙️ 正在生成语音...")
+    await msg.edit("⏳ 正在生成语音…")
     module, error = await ensure_edge_tts()
     if module is None:
         return await msg.edit(f"❌ <b>edge-tts 不可用</b>\n<code>{html.escape(error)}</code>",

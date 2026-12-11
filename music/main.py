@@ -24,7 +24,6 @@ import shutil
 import subprocess
 import threading
 import time
-import traceback
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import md5
 from importlib.util import find_spec
@@ -37,7 +36,7 @@ from telethon.tl.types import DocumentAttributeAudio
 from pagermaid.enums import AsyncClient, Message
 from pagermaid.listener import listener
 from pagermaid.services import bot, sqlite as db
-from pagermaid.utils import pip_install, alias_command
+from pagermaid.utils import pip_install, alias_command, logs
 
 # --------------------------------------------------------------------- 常量
 
@@ -804,9 +803,9 @@ async def music(message: Message, client: AsyncClient):
     head, rest = parts[0], (parts[1].strip() if len(parts) > 1 else "")
 
     if head == "diag":
-        await message.edit("🩺 正在逐项自检…")
+        await message.edit("⏳ 正在逐项自检…")
         lines = await asyncio.get_running_loop().run_in_executor(None, _diag_sync, proxy_of())
-        return await message.edit("🩺 <b>自检结果</b>\n\n" + "\n".join(lines), parse_mode="html")
+        return await message.edit("ℹ️ <b>自检结果</b>\n\n" + "\n".join(lines), parse_mode="html")
 
     if not shutil.which("ffmpeg"):
         return await message.edit("缺少 `ffmpeg`，请先安装后再用。", parse_mode="md")
@@ -856,7 +855,7 @@ async def music(message: Message, client: AsyncClient):
             keyword = arguments
 
         if head == "l":
-            await message.edit("🔍 正在搜索…")
+            await message.edit("⏳ 正在搜索…")
         try:
             display, candidates = await _rank_candidates(keyword)
         except SourceError as exc:
@@ -865,9 +864,9 @@ async def music(message: Message, client: AsyncClient):
                 text += f"\n\n{exc.hint}"
             return await message.edit(text, parse_mode="html")
         except Exception as exc:
-            return await message.edit(f"搜索失败：{html.escape(str(exc))}", parse_mode="html")
+            return await message.edit(f"❌ 搜索失败：{html.escape(str(exc))}", parse_mode="html")
         if not candidates:
-            return await message.edit("没有找到结果，换个关键词试试。")
+            return await message.edit("ℹ️ 没有找到结果，换个关键词试试。")
         if head == "l":
             _save_search_cache(message.chat_id, keyword, display)
             return await message.edit(
@@ -878,17 +877,16 @@ async def music(message: Message, client: AsyncClient):
         # 点歌（-music 歌名）全程只改一次消息：直接「正在下载」，出成品后删命令消息。
         # 搜索过程不提示（用户要的是下载），换候选/重试/转码也都不再改消息，
         # 免得把 Telegram 的 edit 风控招惹出来。只有 -music l 才显示「正在搜索」。
-        await message.edit("📥 正在下载…")
-        last_error: Optional[Exception] = None
+        await message.edit("⏳ 正在下载…")
         for item in candidates:
             try:
                 await _deliver(message, client, item)
                 return
             except Exception as exc:
-                last_error = exc
+                logs.warning("音乐候选下载失败：%s", type(exc).__name__)
+                continue
         with contextlib.suppress(Exception):
             await message.edit(
-                f"下载失败：{html.escape(str(last_error))}\n\n"
-                f"<code>{html.escape(traceback.format_exc()[-600:])}</code>",
+                "❌ 下载失败，请换一个候选，或稍后重试。",
                 parse_mode="html",
             )

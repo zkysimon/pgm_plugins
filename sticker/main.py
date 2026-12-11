@@ -283,7 +283,7 @@ async def download_sticker_pack(message: Message, sticker_document):
     if failed:
         await message.edit(f"⚠️ {failed} 张贴纸下载失败，正在打包其余 {len(lines)} 张...")
     else:
-        await message.edit("📦 下载完成，正在打包上传...")
+        await message.edit("⏳ 下载完成，正在打包上传…")
 
     zip_path = os.path.join("data", "sticker", f"{short_name}.zip")
     await asyncio.to_thread(zip_directory, pack_dir, zip_path)
@@ -308,7 +308,7 @@ async def sticker_add(message: Message):
     # 回复贴纸或图片
     if replied and (replied.sticker or replied.photo):
 
-        await message.edit("❤️ 正在收藏贴纸...")
+        await message.edit("⏳ 正在收藏贴纸…")
 
         try:
             sticker_obj = StickerObject(message, replied)
@@ -328,7 +328,7 @@ async def sticker_add(message: Message):
             await message.edit(f"✅ 贴纸已成功收藏到 {pack_link}！", link_preview=False)
 
         except StickerSaveError as e:
-            await message.edit(f"❌ 收藏失败: `{str(e)}`")
+            await message.edit(f"❌ 收藏失败： `{str(e)}`")
         except Exception as e:
             await message.edit(f"❌ 未知错误: `{repr(e)}`")
 
@@ -384,7 +384,7 @@ async def sticker_make(message: Message):
     if not (replied and replied.photo):
         return await message.edit("❌ 请回复一张图片。")
 
-    await message.edit("🎨 正在制作贴纸...")
+    await message.edit("⏳ 正在制作贴纸…")
 
     try:
         image_bytes = await replied.download_media(file=BytesIO())
@@ -392,7 +392,7 @@ async def sticker_make(message: Message):
         await replied.reply(file=sticker_bytes)
         await message.delete()
     except Exception as e:
-        await message.edit(f"❌ 制作失败: `{str(e)}`")
+        await message.edit(f"❌ 制作失败： `{str(e)}`")
 
 
 # ===============================
@@ -406,7 +406,7 @@ async def sticker_to_img(message: Message):
     if not (replied and replied.sticker and replied.sticker.mime_type == "image/webp"):
         return await message.edit("❌ 请回复一张静态贴纸。")
 
-    await message.edit("🖼️ 正在转换图片...")
+    await message.edit("⏳ 正在转换图片…")
 
     try:
         sticker_bytes = await replied.download_media(file=BytesIO())
@@ -414,7 +414,7 @@ async def sticker_to_img(message: Message):
         await replied.reply(file=image_bytes)
         await message.delete()
     except Exception as e:
-        await message.edit(f"❌ 转换失败: `{str(e)}`")
+        await message.edit(f"❌ 转换失败： `{str(e)}`")
 
 
 @listener(command="getstickers", description="获取整个贴纸包的贴纸。")

@@ -1,4 +1,3 @@
-import traceback
 import asyncio
 import html
 import importlib
@@ -12,7 +11,7 @@ from typing import Any, Optional
 from pagermaid.enums import Message
 from pagermaid.listener import listener
 from pagermaid.services import sqlite as db
-from pagermaid.utils import alias_command, pip_install
+from pagermaid.utils import alias_command, logs, pip_install
 
 # Dependencies
 for module, package in {
@@ -68,11 +67,16 @@ class Config:
     MCP_CACHE_TTL = 600
 
 
-async def _send_usage(message: Message, command: str, usage: str):
-    await message.edit(
-        f"<b>用法：</b> <code>-{html.escape(alias_command('openai'))} {html.escape(command)} {html.escape(usage)}</code>",
-        parse_mode="html",
-    )
+def _command_html(*parts: str) -> str:
+    command = " ".join(filter(None, (f"-{alias_command('openai')}", *parts)))
+    return f"<code>{html.escape(command)}</code>"
+
+
+async def _send_usage(message: Message, command: str, usage: str, *, note: str = ""):
+    text = f"用法：{_command_html(command, usage)}"
+    if note:
+        text += f"\n{html.escape(note)}"
+    await message.edit(text, parse_mode="html")
 
 
 async def _safe_edit(message: Message, text: str, parse_mode: str = "html", link_preview: bool = False):
@@ -108,7 +112,7 @@ def _chunk_text(text: str, max_len: int) -> list[str]:
 
 
 async def _show_error(message: Message, text: str):
-    await _safe_edit(message, f"<b>错误:</b> <code>{html.escape(str(text))}</code>")
+    await _safe_edit(message, f"❌ {html.escape(str(text))}")
 
 
 async def _show_error_html(message: Message, html_text: str):
@@ -688,7 +692,6 @@ async def _send_response(
             return
         except Exception as e:
             try:
-                from pagermaid.utils import logs
                 logs.error(f"openai rich_msg failed, fallback entities: {e}")
             except Exception:
                 pass
@@ -1946,8 +1949,7 @@ async def _chat_complete(message: Message, user_messages: dict | list[dict], *, 
     except Exception as e:
         err = str(e)
         if "Expecting value: line 1 column 1 (char 0)" in err:
-            preview = html.escape((raw_text or "")[:300]) if 'raw_text' in locals() else ""
-            await _show_error_html(message, f"服务端返回了空内容或非 JSON 内容。<br/><br/><b>返回预览:</b><pre><code>{preview}</code></pre>")
+            await _show_error(message, "服务端返回空内容或无效的 JSON，请检查接口地址后重试。")
         else:
             await _show_error(message, f"调用 OpenAI API 时出错: {e}")
         return None
@@ -1955,7 +1957,7 @@ async def _chat_complete(message: Message, user_messages: dict | list[dict], *, 
 
 async def _handle_set_api_key(message: Message, args: str):
     if not args:
-        await _send_usage(message, "set_api_key", "[your_api_key]")
+        await _send_usage(message, "set_api_key", "<密钥>")
         return
     db[Config.API_KEY] = args.strip()
     await message.edit("<b>OpenAI API 密钥已设置。</b>", parse_mode="html")
@@ -2006,22 +2008,21 @@ async def _handle_rich_msg(message: Message, args: str):
         return
     status = "开启" if _is_rich_msg_enabled() else "关闭"
     await message.edit(
-        f"<b>富文本 rich_msg 当前状态:</b> <code>{status}</code>\n"
-        f"<b>用法：</b> <code>-{html.escape(alias_command('openai'))} rich_msg [on|off]</code>",
+        f"ℹ️ 富文本当前状态：<code>{status}</code>\n"
+        f"用法：{_command_html('rich_msg', '<on|off>')}",
         parse_mode="html",
     )
 
 
 def _mcp_usage(message: Message) -> str:
-    prefix = html.escape(alias_command("openai"))
     return (
-        "<b>MCP 管理:</b>\n\n"
-        f"<code>-{prefix} mcp list</code> — 查看已添加的 MCP 服务\n"
-        f"<code>-{prefix} mcp add [名称] [URL]</code> — 添加 MCP 服务\n"
-        f"<code>-{prefix} mcp del [名称]</code> — 删除 MCP 服务\n"
-        f"<code>-{prefix} mcp on|off [名称]</code> — 启用/禁用 MCP 服务\n"
-        f"<code>-{prefix} mcp tools [名称]</code> — 查看服务提供的工具\n"
-        f"<code>-{prefix} mcp refresh</code> — 刷新工具缓存"
+        "ℹ️ <b>MCP 管理</b>\n\n"
+        f"{_command_html('mcp list')}：查看已添加的 MCP 服务\n"
+        f"{_command_html('mcp add', '<名称> <URL>')}：添加 MCP 服务\n"
+        f"{_command_html('mcp del', '<名称>')}：删除 MCP 服务\n"
+        f"{_command_html('mcp on|off', '<名称>')}：启用或禁用 MCP 服务\n"
+        f"{_command_html('mcp tools', '[名称]')}：查看服务提供的工具\n"
+        f"{_command_html('mcp refresh')}：刷新工具缓存"
     )
 
 
@@ -2034,7 +2035,7 @@ async def _handle_mcp(message: Message, args: str):
 
     if action == "add":
         if not name or not rest:
-            await _send_usage(message, "mcp add", "[名称] [URL]")
+            await _send_usage(message, "mcp add", "<名称> <URL>")
             return
         safe_name = _sanitize_mcp_name(name)
         if safe_name not in servers and len(servers) >= Config.MAX_MCP_SERVERS:
@@ -2049,7 +2050,7 @@ async def _handle_mcp(message: Message, args: str):
 
     if action == "del":
         if not name:
-            await _send_usage(message, "mcp del", "[名称]")
+            await _send_usage(message, "mcp del", "<名称>")
             return
         safe_name = _sanitize_mcp_name(name)
         if safe_name not in servers:
@@ -2064,7 +2065,7 @@ async def _handle_mcp(message: Message, args: str):
 
     if action in {"on", "off"}:
         if not name:
-            await _send_usage(message, f"mcp {action}", "[名称]")
+            await _send_usage(message, f"mcp {action}", "<名称>")
             return
         safe_name = _sanitize_mcp_name(name)
         if safe_name not in servers:
@@ -2126,7 +2127,7 @@ async def _handle_mcp(message: Message, args: str):
 
 async def _handle_max_tokens(message: Message, args: str):
     if not args:
-        await _send_usage(message, "max_tokens", f"[number] (1-{Config.HARD_MAX_TOKENS})")
+        await _send_usage(message, "max_tokens", "<数量>", note=f"范围：1 到 {Config.HARD_MAX_TOKENS}。")
         return
     try:
         value = int(args)
@@ -2156,11 +2157,11 @@ async def _handle_model(message: Message, args: str):
         elif len(set_parts) == 2:
             model_type, model_name = set_parts[0].strip(), set_parts[1].strip()
         else:
-            await _send_usage(message, "model set", "[chat|image] [model_name]")
+            await _send_usage(message, "model set", "[chat|image] <模型名>")
             return
 
         if not model_name:
-            await _send_usage(message, "model set", "[chat|image] [model_name]")
+            await _send_usage(message, "model set", "[chat|image] <模型名>")
             return
 
         if model_type == "chat":
@@ -2178,7 +2179,7 @@ async def _handle_model(message: Message, args: str):
             )
             return
 
-        await _send_usage(message, "model set", "[chat|image] [model_name]")
+        await _send_usage(message, "model set", "[chat|image] <模型名>")
         return
 
     if action == "list":
@@ -2241,7 +2242,12 @@ async def _prompt_add(message: Message, args: str, prompts: dict):
                 await _show_error(message, "文件编码无法识别，请使用 UTF-8。")
                 return
     else:
-        await _send_usage(message, "prompt add", "[name] [prompt] 或回复一个 .md 文件后执行 [name]")
+        await message.edit(
+            f"❌ 请提供名称和提示词，或回复一个 Markdown/TXT 文件。\n"
+            f"用法：{_command_html('prompt add', '<名称> <提示词>')}\n"
+            f"回复文件时：{_command_html('prompt add', '<名称>')}",
+            parse_mode="html",
+        )
         return
 
     prompts[name] = text
@@ -2252,7 +2258,7 @@ async def _prompt_add(message: Message, args: str, prompts: dict):
 async def _prompt_del(message: Message, args: str, prompts: dict):
     name = args.strip()
     if not name:
-        await _send_usage(message, "prompt del", "[name]")
+        await _send_usage(message, "prompt del", "<名称>")
         return
     if name not in prompts:
         await _show_error(message, f"未找到系统提示 '{name}'。")
@@ -2276,7 +2282,7 @@ async def _prompt_list(message: Message, _: str, prompts: dict):
 async def _prompt_set(message: Message, args: str, prompts: dict):
     name = args.strip()
     if not name:
-        await _send_usage(message, "prompt set", "[name]")
+        await _send_usage(message, "prompt set", "<名称>")
         return
     if name not in prompts:
         await _show_error(message, f"未找到系统提示 '{name}'。")
@@ -2339,7 +2345,7 @@ async def _handle_chat(message: Message, args: str):
         await _show_error(message, str(e))
         return
     if not user_messages:
-        await _send_usage(message, "", "[query] 或回复一条消息/图片")
+        await _send_usage(message, "", "<问题>", note="也可回复一条文字或图片消息。")
         return
 
     prompt_text = await _get_prompt_text(message, args)
@@ -2387,7 +2393,7 @@ async def _handle_image(message: Message, args: str):
     if not await _require_api_key(message):
         return
 
-    await message.edit("🎨 正在生成图片...", parse_mode="html")
+    await message.edit("⏳ 正在生成图片…", parse_mode="html")
     image_model = db.get(Config.IMAGE_MODEL, Config.DEFAULT_IMAGE_MODEL)
     image_errors: list[str] = []
     image_bytes, content_type, image_url = await _image_api_complete(
@@ -2406,40 +2412,39 @@ async def _handle_image(message: Message, args: str):
 OpenAI 兼容 API 插件。支持聊天、视觉识图、生图、上下文和提示词管理。
 
 核心功能：
-`-{alias_command('openai')} [query]`: 与模型聊天，默认携带被回复消息及其上游回复链；已添加的 MCP 工具会按需调用。
-`-{alias_command('openai')} [prompt]` + 直接发送图片: 让模型识别/分析图片。
-`-{alias_command('openai')} [prompt]` + 回复消息: 自动读取被回复消息及其上游回复链的文本/图片，并与补充要求一起提问。
-`-{alias_command('openai')} max_tokens [number]`: 设置最大输出 token 数，当前硬上限 1024。
-`-{alias_command('openai')} image [prompt]`: 走图像接口生图（`/images/generations`，有参考图则 `/images/edits`）。支持引用回复链文本/图片作为参考。
+`-{alias_command('openai')} [问题]`：与模型聊天，默认携带被回复消息及其上游回复链；已添加的 MCP 工具会按需调用。
+`-{alias_command('openai')} [提示词]`：随图片发送，识别或分析该图片。
+`-{alias_command('openai')} [提示词]`：回复消息时读取原消息和上游回复链，再结合补充要求提问。
+`-{alias_command('openai')} image [提示词]`：走图像接口生图（`/images/generations`，有参考图则 `/images/edits`）。支持引用回复链文本/图片作为参考。
 
 设置：
-`-{alias_command('openai')} settings`: 显示当前配置。
-`-{alias_command('openai')} set_api_key [key]`: 设置 API 密钥。
-`-{alias_command('openai')} set_base_url [url]`: 设置 OpenAI 兼容接口地址。留空则恢复默认。
-`-{alias_command('openai')} max_tokens [number]`: 设置最大输出 token 数（默认 1024，硬上限 1024）。
-`-{alias_command('openai')} rich_msg [on|off]`: 开关 Telegram 富文本（Markdown + details 折叠块，需大会员；失败自动回退）。
-`-{alias_command('openai')} mcp list`: 查看已添加的 MCP 服务。
-`-{alias_command('openai')} mcp add [名称] [URL]`: 添加 MCP 服务。
-`-{alias_command('openai')} mcp del [名称]`: 删除 MCP 服务。
-`-{alias_command('openai')} mcp on|off [名称]`: 启用/禁用 MCP 服务。
-`-{alias_command('openai')} mcp tools [名称]`: 查看服务提供的工具。
-`-{alias_command('openai')} mcp refresh`: 刷新工具缓存。
-`-{alias_command('openai')} model set [name]`: 设置聊天模型（兼容旧写法）。
-`-{alias_command('openai')} model set chat [name]`: 设置聊天模型。
-`-{alias_command('openai')} model set image [name]`: 设置生图模型。
-`-{alias_command('openai')} model list`: 获取可用模型列表（前提是服务端支持）。
+`-{alias_command('openai')} settings`：显示当前配置。
+`-{alias_command('openai')} set_api_key &lt;密钥&gt;`：设置 API 密钥。
+`-{alias_command('openai')} set_base_url [URL]`：设置 OpenAI 兼容接口地址。留空则恢复默认。
+`-{alias_command('openai')} max_tokens &lt;数量&gt;`：设置最大输出 token 数（默认 1024，硬上限 1024）。
+`-{alias_command('openai')} rich_msg [on|off]`：开关 Telegram 富文本（Markdown + details 折叠块，需大会员；失败自动回退）。
+`-{alias_command('openai')} mcp list`：查看已添加的 MCP 服务。
+`-{alias_command('openai')} mcp add &lt;名称&gt; &lt;URL&gt;`：添加 MCP 服务。
+`-{alias_command('openai')} mcp del &lt;名称&gt;`：删除 MCP 服务。
+`-{alias_command('openai')} mcp on|off &lt;名称&gt;`：启用/禁用 MCP 服务。
+`-{alias_command('openai')} mcp tools [名称]`：查看服务提供的工具。
+`-{alias_command('openai')} mcp refresh`：刷新工具缓存。
+`-{alias_command('openai')} model set &lt;模型名&gt;`：设置聊天模型（兼容旧写法）。
+`-{alias_command('openai')} model set chat &lt;模型名&gt;`：设置聊天模型。
+`-{alias_command('openai')} model set image &lt;模型名&gt;`：设置生图模型。
+`-{alias_command('openai')} model list`：获取可用模型列表（前提是服务端支持）。
 
 提示词管理：
-`-{alias_command('openai')} prompt list`
-`-{alias_command('openai')} prompt add [name] [prompt]`
-`-{alias_command('openai')} prompt add [name]` + 回复一个 `.md/.txt` 文件导入提示词
-`-{alias_command('openai')} prompt del [name]`
-`-{alias_command('openai')} prompt set [name]`
+`-{alias_command('openai')} prompt list`：列出提示词。
+`-{alias_command('openai')} prompt add &lt;名称&gt; &lt;提示词&gt;`：保存提示词。
+`-{alias_command('openai')} prompt add &lt;名称&gt;`：回复 Markdown/TXT 文件时导入提示词。
+`-{alias_command('openai')} prompt del &lt;名称&gt;`：删除提示词。
+`-{alias_command('openai')} prompt set &lt;名称&gt;`：选择当前聊天使用的提示词。
 
 上下文管理：
-`-{alias_command('openai')} context [on|off]`: 开关上下文（每个聊天的历史独立保存）
-`-{alias_command('openai')} context clear`: 清除当前聊天的历史
-`-{alias_command('openai')} context show`: 查看当前聊天的历史
+`-{alias_command('openai')} context [on|off]`：开关上下文（每个聊天的历史独立保存）
+`-{alias_command('openai')} context clear`：清除当前聊天的历史
+`-{alias_command('openai')} context show`：查看当前聊天的历史
 """,
     parameters="[问题或子命令] [参数]",
 )
@@ -2466,14 +2471,9 @@ async def openai_plugin(message: Message):
             await handlers[sub_command](message, args)
         else:
             await _handle_chat(message, message.arguments)
-    except Exception:
+    except Exception as exc:
+        logs.error("OpenAI 插件处理失败：%s", type(exc).__name__)
         try:
-            err_text = traceback.format_exc()
-            if len(err_text) > 2000:
-                err_text = err_text[:2000] + "\n..."
-            await message.edit(
-                f"发生意外错误：\n<pre><code>{html.escape(err_text)}</code></pre>",
-                parse_mode="html",
-            )
+            await message.edit("❌ 处理请求时遇到意外错误，请稍后重试。", parse_mode="html")
         except Exception:
             pass

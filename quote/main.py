@@ -2950,7 +2950,7 @@ async def quote(message: Message):
             parse_mode="html",
         )
 
-    await message.edit("🎨 正在生成对话贴纸…")
+    await message.edit("⏳ 正在生成对话贴纸…")
     client = message.client
     chat_id = message.chat_id
     topic_id = _topic_id(message)

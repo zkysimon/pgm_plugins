@@ -1270,7 +1270,7 @@ async def _help(message: Message):
         f"<code>-{command} schedule 09:00 yesterday</code>：每天 9 点出昨日刊\n"
         f"<code>-{command} schedule status</code>：查看当前聊天或话题的计划\n"
         f"<code>-{command} schedule list</code>：群里只列当前话题；收藏夹列全部\n"
-        f"<code>-{command} schedule [pause/resume/off]</code>：暂停、恢复或删除当前计划\n"
+        f"<code>-{command} schedule &lt;pause|resume|off&gt;</code>：暂停、恢复或删除当前计划\n"
         "\n<b>配置</b>\n"
         f"<code>-{command} model [模型名/reset]</code>：报纸专用模型\n"
         f"<code>-{command} title [报头/reset]</code>：设置报头，最多 12 字\n"
@@ -1379,7 +1379,7 @@ async def newspaper(message: Message):
             raise NewspaperError("印刷机正在忙，请稍后再试。")
         ACTIVE_JOBS.add(key)
         job_key = key
-        await _edit(message, "🗞 正在排印虚构样刊……" if demo else f"🗞 正在收集{html.escape(selection.label)}的素材并排印报纸……")
+        await _edit(message, "⏳ 正在排印虚构样刊……" if demo else f"⏳ 正在收集{html.escape(selection.label)}的素材并排印报纸……")
         if demo:
             font_path = await asyncio.wait_for(_ensure_font(), 120)
             issue, stats, meta = _demo(tz, tz_label, _utc(message.date))

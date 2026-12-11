@@ -10,7 +10,7 @@ MAINTAINER = "zkysimon"
 # PagerMaid compares versions as floats. Increment only the changed plugin's
 # version deliberately; for example, 1.01 -> 1.02, not 1.9 -> 1.10.
 PLUGINS = {
-    "aban": (1.02, "admin", "跨群封禁、解封与禁言管理"),
+    "aban": (1.03, "admin", "跨群封禁、解封与禁言管理"),
     "antisticker": (1.01, "chat", "按规则处理贴纸回复"),
     "atadmin": (1.01, "admin", "在群里一键提醒管理员"),
     "autocaption": (1.0, "media", "为转发媒体补充说明"),
@@ -24,20 +24,20 @@ PLUGINS = {
     "grptime": (1.01, "admin", "查询群成员的入群时间"),
     "info": (1.01, "utility", "查询 Telegram 群组或用户信息"),
     "lottery": (1.02, "chat", "发起群内抽奖"),
-    "mitts": (1.02, "media", "小米 MiMo 文本转语音"),
+    "mitts": (1.03, "media", "小米 MiMo 文本转语音"),
     "msginfo": (1.01, "utility", "查看消息字段用于调试"),
-    "mtts": (1.02, "media", "微软 Edge 文本转语音"),
-    "music": (1.02, "media", "音乐搜索工具"),
-    "newspaper": (1.06, "media", "生成群聊复古报纸"),
+    "mtts": (1.03, "media", "微软 Edge 文本转语音"),
+    "music": (1.03, "media", "音乐搜索工具"),
+    "newspaper": (1.07, "media", "生成群聊复古报纸"),
     "note": (1.02, "utility", "保存、删除和读取笔记"),
     "pgmdb": (1.05, "utility", "查看并管理 PagerMaid SQLite 键值"),
-    "pgm_openai": (1.03, "utility", "OpenAI 兼容对话与生图"),
+    "pgm_openai": (1.04, "utility", "OpenAI 兼容对话与生图"),
     "pmcaptcha": (1.02, "admin", "私聊入群验证管理"),
     "qr": (1.02, "utility", "生成或解码二维码"),
-    "quote": (1.02, "media", "把对话渲染成贴纸"),
+    "quote": (1.03, "media", "把对话渲染成贴纸"),
     "rate": (1.02, "utility", "查询汇率"),
-    "speedtest_cn": (1.02, "utility", "使用 Speedtest CLI 测速"),
-    "sticker": (1.02, "media", "贴纸包与贴纸转换工具"),
+    "speedtest": (1.03, "utility", "使用 Speedtest CLI 测速"),
+    "sticker": (1.03, "media", "贴纸包与贴纸转换工具"),
 }
 
 
