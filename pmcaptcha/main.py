@@ -72,6 +72,7 @@ _user_locks = {}
 _timeout_tasks = {}
 _recovery_lock = None
 _timeout_recovery_done = False
+_verification_epoch = 0
 _state_lock = None
 _edited_event_registered = False
 
@@ -254,6 +255,24 @@ def clear_pending(user_id: int, skip_timeout_task=None) -> None:
     _cancel_timeout_task(user_id, skip_task=skip_timeout_task)
 
 
+def _active(epoch: int) -> bool:
+    # 即使很快重新开启，关闭前已在等待网络的操作也不能继续。
+    return epoch == _verification_epoch and get_config().get("enabled", True)
+
+
+def _discard_challenges() -> None:
+    """只清本地待验证状态；关闭时不向 Telegram 发送任何清理请求。"""
+    global _verification_epoch
+    _verification_epoch += 1
+    for user_id in list(_timeout_tasks):
+        _cancel_timeout_task(user_id)
+    for user_id in get_pending_users():
+        key = pending_key(user_id)
+        if key in sqlite:
+            del sqlite[key]
+    save_pending_users(set())
+
+
 async def delete_challenge_message(client, user_id: int, pending: dict | None = None) -> None:
     pending = pending or get_pending(user_id)
     if not pending:
@@ -415,8 +434,10 @@ async def unarchive_dialog(client, user_id: int) -> None:
     ]))
 
 
-async def clear_dialog(client, user_id: int) -> None:
+async def clear_dialog(client, user_id: int, epoch: int) -> None:
     peer = await client.get_input_entity(user_id)
+    if not _active(epoch):
+        return
     await client(DeleteHistoryRequest(
         peer=peer,
         max_id=0,
@@ -425,20 +446,19 @@ async def clear_dialog(client, user_id: int) -> None:
     ))
 
 
-async def block_user(client, user_id: int) -> None:
-    await client(BlockRequest(id=await client.get_input_entity(user_id)))
-
-
-async def punish_user(client, user_id: int, clear_dialog_first: bool) -> None:
-    if user_id in TELEGRAM_SERVICE_USER_IDS:
+async def punish_user(client, user_id: int, clear_dialog_first: bool, epoch: int) -> None:
+    if user_id in TELEGRAM_SERVICE_USER_IDS or not _active(epoch):
         return
     try:
-        await block_user(client, user_id)
+        peer = await client.get_input_entity(user_id)
+        if not _active(epoch):
+            return
+        await client(BlockRequest(id=peer))
     except Exception as e:
         logs.error(f"[PMCaptcha] failed to block user {user_id}: {e}")
-    if clear_dialog_first:
+    if clear_dialog_first and _active(epoch):
         try:
-            await clear_dialog(client, user_id)
+            await clear_dialog(client, user_id, epoch)
         except Exception as e:
             logs.error(f"[PMCaptcha] failed to clear dialog for {user_id}: {e}")
 
@@ -592,6 +612,11 @@ async def restore_timeout_tasks(client) -> None:
         if _timeout_recovery_done:
             return
 
+        if not get_config().get("enabled", True):
+            _discard_challenges()
+            _timeout_recovery_done = True
+            return
+        epoch = _verification_epoch
         for user_id in sorted(get_pending_users()):
             # 兼容旧版本误建的验证记录；只清本地状态，不操作服务通知会话。
             if user_id in TELEGRAM_SERVICE_USER_IDS:
@@ -621,6 +646,8 @@ async def restore_timeout_tasks(client) -> None:
     for user_id in expired:
         try:
             async with _get_user_lock(user_id):
+                if not _active(epoch):
+                    return
                 pending = get_pending(user_id)
                 if not pending:
                     continue
@@ -634,8 +661,8 @@ async def restore_timeout_tasks(client) -> None:
             logs.error(f"[PMCaptcha] failed to restore timeout for {user_id}: {e}")
 
 
-async def start_challenge(message: Message, user_id: int) -> None:
-    if user_id in TELEGRAM_SERVICE_USER_IDS:
+async def start_challenge(message: Message, user_id: int, epoch: int) -> None:
+    if user_id in TELEGRAM_SERVICE_USER_IDS or not _active(epoch):
         return
     config = get_config()
     now = int(time.time())
@@ -647,6 +674,8 @@ async def start_challenge(message: Message, user_id: int) -> None:
         with contextlib.suppress(Exception):
             await archive_dialog(message.client, user_id)
 
+    if not _active(epoch):
+        return
     challenge_message = await message.client.send_message(
         user_id,
         DEFAULT_CHALLENGE_TEXT.format(
@@ -656,6 +685,8 @@ async def start_challenge(message: Message, user_id: int) -> None:
         parse_mode="html"
     )
 
+    if not _active(epoch):
+        return
     set_pending(user_id, {
         "kind": kind,
         "answer": answer,
@@ -668,7 +699,8 @@ async def start_challenge(message: Message, user_id: int) -> None:
 
 
 async def timeout_and_block(client, user_id: int) -> None:
-    if user_id in TELEGRAM_SERVICE_USER_IDS:
+    epoch = _verification_epoch
+    if user_id in TELEGRAM_SERVICE_USER_IDS or not _active(epoch):
         clear_pending(user_id, skip_timeout_task=asyncio.current_task())
         return
     pending = get_pending(user_id)
@@ -679,6 +711,8 @@ async def timeout_and_block(client, user_id: int) -> None:
 
     await delete_challenge_message(client, user_id, pending)
     async with _get_state_lock():
+        if not _active(epoch):
+            return
         clear_pending(user_id, skip_timeout_task=asyncio.current_task())
         failed = get_failed()
         failed.add(user_id)
@@ -688,7 +722,7 @@ async def timeout_and_block(client, user_id: int) -> None:
         await client.send_message(user_id, BLOCK_TEXT)
     if should_clear_dialog:
         await asyncio.sleep(1)
-    await punish_user(client, user_id, should_clear_dialog)
+    await punish_user(client, user_id, should_clear_dialog, epoch)
 
 
 async def ensure_not_expired(client, user_id: int) -> bool:
@@ -723,6 +757,7 @@ async def _run_incoming_logic(message: Message):
     if not config.get("enabled", True):
         return
 
+    epoch = _verification_epoch
     # 服务消息直接忽略；via_bot/reply_markup 仍然要触发验证，不能直接跳过。
     if is_service_message(message):
         return
@@ -747,7 +782,7 @@ async def _run_incoming_logic(message: Message):
         if await is_known_user(message.client, user_id):
             return
 
-        if not await ensure_not_expired(message.client, user_id):
+        if not _active(epoch) or not await ensure_not_expired(message.client, user_id):
             return
 
         pending = get_pending(user_id)
@@ -768,6 +803,8 @@ async def _run_incoming_logic(message: Message):
             if pending["tries"] >= config_int(config, "max_tries", 3):
                 await delete_challenge_message(message.client, user_id, pending)
                 async with _get_state_lock():
+                    if not _active(epoch):
+                        return
                     clear_pending(user_id)
                     failed = get_failed()
                     failed.add(user_id)
@@ -777,7 +814,7 @@ async def _run_incoming_logic(message: Message):
                 should_clear_dialog = get_config().get("delete_dialog_on_timeout", True)
                 if should_clear_dialog:
                     await asyncio.sleep(1)
-                await punish_user(message.client, user_id, should_clear_dialog)
+                await punish_user(message.client, user_id, should_clear_dialog, epoch)
                 return
 
             with contextlib.suppress(Exception):
@@ -793,7 +830,7 @@ async def _run_incoming_logic(message: Message):
             return
 
         try:
-            await start_challenge(message, user_id)
+            await start_challenge(message, user_id, epoch)
         except Exception as e:
             logs.error(f"[PMCaptcha] failed to start challenge for {user_id}: {e}")
 
@@ -846,24 +883,36 @@ async def pmcaptcha_incoming_handler(message: Message):
 )
 async def pmcaptcha_outgoing_handler(message: Message):
     ensure_edited_event_handler(message.client)
+    # 首条私聊消息若是关闭命令，交给管理监听器处理，不抢先恢复过期任务。
+    parts = (getattr(message, "raw_text", None) or getattr(message, "text", None) or "").split()
+    if (len(parts) >= 2 and parts[1].lower() == "off"
+            and parts[0].lower() in {"-pmcaptcha", f"-{alias_command('pmcaptcha')}".lower()}):
+        return
     await restore_timeout_tasks(message.client)
     await _run_outgoing_logic(message)
 
 
 @listener(is_plugin=True, outgoing=True, need_admin=True, command="pmcaptcha", description="私聊验证插件管理", parameters="on/off/status/help/add/del/timeout/tries/common/history")
 async def pmcaptcha_command(message: Message):
-    await restore_timeout_tasks(message.client)
     args = message.parameter or []
+    if args and args[0].lower() == "off":
+        config = get_config()
+        config["enabled"] = False
+        save_config(config)
+        _discard_challenges()
+        return await message.edit("✅ PMCaptcha 已关闭，待验证任务已取消。")
+
+    await restore_timeout_tasks(message.client)
     if not args:
         return await message.edit(build_help_text(), parse_mode="html")
 
     sub = args[0].lower()
     config = get_config()
 
-    if sub in {"on", "off"}:
-        config["enabled"] = sub == "on"
+    if sub == "on":
+        config["enabled"] = True
         save_config(config)
-        return await message.edit(f"✅ PMCaptcha 已{'开启' if config['enabled'] else '关闭'}。")
+        return await message.edit("✅ PMCaptcha 已开启。")
 
     if sub == "timeout":
         if len(args) < 2 or not str(args[1]).isdigit():
