@@ -91,7 +91,6 @@ def ensure_edited_event_handler(client) -> None:
 
     async def pmcaptcha_edited_event_handler(event):
         message = getattr(event, "message", event)
-        await restore_timeout_tasks(message.client)
         await _run_incoming_logic(message)
 
     try:
@@ -422,16 +421,11 @@ async def is_target_a_bot(client, user_id: int) -> bool:
     return is_bot_user_entity(entity)
 
 
-async def archive_dialog(client, user_id: int) -> None:
-    await client(EditPeerFoldersRequest([
-        InputFolderPeer(peer=await client.get_input_entity(user_id), folder_id=1)
-    ]))
-
-
-async def unarchive_dialog(client, user_id: int) -> None:
-    await client(EditPeerFoldersRequest([
-        InputFolderPeer(peer=await client.get_input_entity(user_id), folder_id=0)
-    ]))
+async def set_dialog_folder(client, user_id: int, folder_id: int, epoch: int | None) -> None:
+    peer = await client.get_input_entity(user_id)
+    if epoch is not None and not _active(epoch):
+        return
+    await client(EditPeerFoldersRequest([InputFolderPeer(peer=peer, folder_id=folder_id)]))
 
 
 async def clear_dialog(client, user_id: int, epoch: int) -> None:
@@ -463,10 +457,15 @@ async def punish_user(client, user_id: int, clear_dialog_first: bool, epoch: int
             logs.error(f"[PMCaptcha] failed to clear dialog for {user_id}: {e}")
 
 
-async def approve_user(client, user_id: int) -> None:
+async def approve_user(client, user_id: int, epoch: int | None) -> bool:
+    """自动批准必须属于当前验证轮次；仅管理员手动 add 传入 None。"""
+    if epoch is not None and not _active(epoch):
+        return False
     pending = get_pending(user_id)
     await delete_challenge_message(client, user_id, pending)
     async with _get_state_lock():
+        if epoch is not None and not _active(epoch):
+            return False
         approved = get_approved()
         approved.add(user_id)
         save_approved(approved)
@@ -477,7 +476,8 @@ async def approve_user(client, user_id: int) -> None:
         clear_pending(user_id)
     if get_config().get("unarchive_on_pass", True):
         with contextlib.suppress(Exception):
-            await unarchive_dialog(client, user_id)
+            await set_dialog_folder(client, user_id, 0, epoch)
+    return epoch is None or _active(epoch)
 
 
 def build_status_text() -> str:
@@ -672,7 +672,7 @@ async def start_challenge(message: Message, user_id: int, epoch: int) -> None:
 
     if config.get("archive_first", True):
         with contextlib.suppress(Exception):
-            await archive_dialog(message.client, user_id)
+            await set_dialog_folder(message.client, user_id, 1, epoch)
 
     if not _active(epoch):
         return
@@ -753,11 +753,11 @@ def get_current_private_target(message: Message) -> int | None:
 
 async def _run_incoming_logic(message: Message):
     """处理 incoming 私聊消息：验证、答案校验、超时、归档等。"""
-    config = get_config()
-    if not config.get("enabled", True):
-        return
-
     epoch = _verification_epoch
+    await restore_timeout_tasks(message.client)
+    if not _active(epoch):
+        return
+    config = get_config()
     # 服务消息直接忽略；via_bot/reply_markup 仍然要触发验证，不能直接跳过。
     if is_service_message(message):
         return
@@ -792,7 +792,8 @@ async def _run_incoming_logic(message: Message):
 
             answer = (message.raw_text or message.text or "").strip()
             if answer == str(pending.get("answer", "")).strip():
-                await approve_user(message.client, user_id)
+                if not await approve_user(message.client, user_id, epoch):
+                    return
                 with contextlib.suppress(Exception):
                     await message.reply(PASS_TEXT)
                 return
@@ -822,11 +823,13 @@ async def _run_incoming_logic(message: Message):
             return
 
         if await should_bypass_by_common_chats(message.client, user_id):
-            await approve_user(message.client, user_id)
+            await approve_user(message.client, user_id, epoch)
             return
 
+        if not _active(epoch):
+            return
         if await should_bypass_by_history(message, user_id):
-            await approve_user(message.client, user_id)
+            await approve_user(message.client, user_id, epoch)
             return
 
         try:
@@ -837,8 +840,9 @@ async def _run_incoming_logic(message: Message):
 
 async def _run_outgoing_logic(message: Message):
     """处理自己主动发起的私聊消息：把对方加入白名单。"""
-    config = get_config()
-    if not config.get("enabled", True):
+    epoch = _verification_epoch
+    await restore_timeout_tasks(message.client)
+    if not _active(epoch):
         return
 
     if is_service_message(message):
@@ -846,7 +850,7 @@ async def _run_outgoing_logic(message: Message):
     if is_bot_generated_message(message):
         return
 
-    if not await is_self_initiated_private_message(message):
+    if not await is_self_initiated_private_message(message) or not _active(epoch):
         return
 
     user_id = get_current_private_target(message)
@@ -855,7 +859,7 @@ async def _run_outgoing_logic(message: Message):
 
     async with _get_user_lock(user_id):
         if not await is_known_user(message.client, user_id):
-            await approve_user(message.client, user_id)
+            await approve_user(message.client, user_id, epoch)
 
 
 @listener(
@@ -869,7 +873,6 @@ async def _run_outgoing_logic(message: Message):
 )
 async def pmcaptcha_incoming_handler(message: Message):
     ensure_edited_event_handler(message.client)
-    await restore_timeout_tasks(message.client)
     await _run_incoming_logic(message)
 
 
@@ -888,7 +891,6 @@ async def pmcaptcha_outgoing_handler(message: Message):
     if (len(parts) >= 2 and parts[1].lower() == "off"
             and parts[0].lower() in {"-pmcaptcha", f"-{alias_command('pmcaptcha')}".lower()}):
         return
-    await restore_timeout_tasks(message.client)
     await _run_outgoing_logic(message)
 
 
@@ -957,7 +959,7 @@ async def pmcaptcha_command(message: Message):
         if not user_id:
             return await message.edit("❌ 请在目标用户私聊中使用此命令。")
         async with _get_user_lock(user_id):
-            await approve_user(message.client, user_id)
+            await approve_user(message.client, user_id, None)
         return await message.edit(f"✅ 已将用户 `{user_id}` 标记为已通过验证。", parse_mode="markdown")
 
     if sub == "del":

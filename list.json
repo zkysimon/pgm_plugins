@@ -244,10 +244,10 @@
     },
     {
       "name": "pmcaptcha",
-      "version": 1.03,
+      "version": 1.04,
       "section": "admin",
       "maintainer": "zkysimon",
-      "size": "34.013 kb",
+      "size": "34.328 kb",
       "supported": true,
       "des": "私聊入群验证管理",
       "des-short": "私聊入群验证管理",

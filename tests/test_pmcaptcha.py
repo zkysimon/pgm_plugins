@@ -125,3 +125,96 @@ class DisableTests(IsolatedAsyncioTestCase):
         self.p.DeleteHistoryRequest.assert_called_once()
         self.assertEqual(self.p.get_failed(), {7})
         self.assertFalse(self.p.get_pending_users())
+
+    def prepare_private(self):
+        p = self.p
+        self.msg.is_private = True
+        self.msg.chat_id = self.msg.sender_id = 7
+        self.msg.raw_text = "42"
+        self.msg.reply = AsyncMock()
+        p.ensure_edited_event_handler = MagicMock()
+        p.restore_timeout_tasks = AsyncMock()
+        p.is_target_a_bot = AsyncMock(return_value=False)
+        p.is_known_user = AsyncMock(return_value=False)
+        p.is_self_initiated_private_message = AsyncMock(return_value=True)
+        p.should_bypass_by_common_chats = AsyncMock(return_value=False)
+        p.should_bypass_by_history = AsyncMock(return_value=False)
+        p.save_config({"enabled": True})
+        p.save_approved({8})
+        p.save_failed({7})
+
+    async def cycle(self, *args):
+        await self.command("off")
+        await self.command("on")
+        self.p.set_pending(7, {"answer": "new", "expires_at": 150})
+        return True
+
+    def assert_new_round(self):
+        self.assertEqual(self.p.get_pending(7)["answer"], "new")
+        self.assertEqual(self.p.get_approved(), {8})
+        self.assertEqual(self.p.get_failed(), {7})
+        self.msg.reply.assert_not_awaited()
+        self.client.assert_not_awaited()
+
+    async def test_auto_approval_crossing_round(self):
+        for name in ("should_bypass_by_common_chats", "should_bypass_by_history",
+                     "is_self_initiated_private_message"):
+            with self.subTest(name=name):
+                self.prepare_private()
+                self.p.clear_pending(7)
+                getattr(self.p, name).side_effect = self.cycle
+                handler = (self.p.pmcaptcha_outgoing_handler if name.startswith("is_")
+                           else self.p.pmcaptcha_incoming_handler)
+                await handler(self.msg)
+                self.assert_new_round()
+
+    async def test_correct_answer_crossing_round_during_delete(self):
+        self.prepare_private()
+        self.p.set_pending(7, {"answer": "42", "expires_at": 150, "challenge_message_id": 12})
+        self.client.delete_messages.side_effect = self.cycle
+        await self.p.pmcaptcha_incoming_handler(self.msg)
+        self.client.delete_messages.assert_awaited_once_with(7, [12])
+        self.assert_new_round()
+
+    async def test_recovery_cannot_relabel_old_event(self):
+        self.prepare_private()
+        async def recover(client):
+            self.p.restore_timeout_tasks = AsyncMock()
+            await self.cycle()
+        self.p.restore_timeout_tasks.side_effect = recover
+        await self.p.pmcaptcha_outgoing_handler(self.msg)
+        self.assert_new_round()
+
+    async def test_current_answer_and_explicit_add_while_disabled(self):
+        self.prepare_private()
+        self.p.set_pending(7, {"answer": "42", "expires_at": 150})
+        await self.p.pmcaptcha_incoming_handler(self.msg)
+        self.msg.reply.assert_awaited_once_with(self.p.PASS_TEXT)
+        self.assertEqual(self.p.get_approved(), {7, 8})
+        self.assertFalse(self.p.get_failed())
+        self.assertIsNone(self.p.get_pending(7))
+        await self.command("off")
+        self.msg.chat_id = 9
+        await self.command("add")
+        self.assertEqual(self.p.get_approved(), {7, 8, 9})
+
+    async def test_unarchive_lookup_crossing_round_suppresses_followup(self):
+        self.prepare_private()
+        self.p.set_pending(7, {"answer": "42", "expires_at": 150})
+        self.client.get_input_entity.side_effect = self.cycle
+        await self.p.pmcaptcha_incoming_handler(self.msg)
+        self.client.get_input_entity.assert_awaited_once_with(7)
+        self.client.assert_not_awaited()
+        self.msg.reply.assert_not_awaited()
+        self.assertEqual(self.p.get_approved(), {7, 8})
+        self.assertEqual(self.p.get_pending(7)["answer"], "new")
+
+    async def test_outgoing_after_lookup_crossing_round(self):
+        self.prepare_private()
+        async def unknown(*args):
+            await self.cycle()
+            return False
+
+        self.p.is_known_user.side_effect = unknown
+        await self.p.pmcaptcha_outgoing_handler(self.msg)
+        self.assert_new_round()
