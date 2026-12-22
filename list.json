@@ -232,10 +232,10 @@
     },
     {
       "name": "qr",
-      "version": 1.02,
+      "version": 1.03,
       "section": "utility",
       "maintainer": "zkysimon",
-      "size": "4.011 kb",
+      "size": "11.773 kb",
       "supported": true,
       "des": "生成或解码二维码",
       "des_short": "生成或解码二维码"
