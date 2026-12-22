@@ -19,13 +19,18 @@ import contextlib
 import html
 import os
 import pathlib
+import platform
 import re
 import shutil
 import subprocess
+import sys
+import sysconfig
+import tempfile
 import threading
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
-from hashlib import md5
+from hashlib import md5, sha256
 from importlib.util import find_spec
 from typing import Any, Callable, Optional
 
@@ -41,6 +46,53 @@ from pagermaid.utils import pip_install, alias_command, logs
 # --------------------------------------------------------------------- 常量
 
 WORK_DIR = pathlib.Path("data/music")
+# Separate from downloaded songs so cleaning the song cache doesn't uninstall FFmpeg.
+FFMPEG_DIR = pathlib.Path("data/music-tools/ffmpeg")
+# Official ImageIO wheel artifact paths, SHA-256 and executable names:
+# https://pypi.org/project/imageio-ffmpeg/0.8.2/#files
+# https://github.com/imageio/imageio-ffmpeg/blob/v0.8.2/imageio_ffmpeg/_definitions.py
+FFMPEG_WHEEL_VERSION = "0.8.2"
+FFMPEG_WHEELS = {
+    ("linux", "x86_64"): (
+        "5d/14/3b70aad546d18016d41ab45f41046ea0ab857a9b353fdf12f3f07a7a6f15",
+        "manylinux_2_28_x86_64",
+        "4749aa8d7c46c0c194373e97d0dba0b8cee66cd1c4fcea84a91ac37d46f79dc1",
+        "ffmpeg-linux-x86_64-v9.0.2",
+    ),
+    ("linux", "aarch64"): (
+        "1f/bb/215ed2738b3bc7ecfd2021d6017fcecfdd596615ff2ee4316e04ddd34868",
+        "manylinux_2_28_aarch64",
+        "adc2265a001ea60b92b11898c01e47a4d1f3ff8443d7d5992c8e907dbfe8da92",
+        "ffmpeg-linux-aarch64-v9.0.2",
+    ),
+    ("win32", "win-amd64"): (
+        "d9/07/73b19acba7237928a8199c5526d9370b842bf51db457c4cbe835d7d2b9cd",
+        "win_amd64",
+        "c5d528e1daa9c17c71d7a600c31e1a0983ca739a20dd014159b2b7431b0b1ea7",
+        "ffmpeg-win-x86_64-v9.0.2.exe",
+    ),
+    ("win32", "win-arm64"): (
+        "7f/d3/577da0f5ad1f7baec1e7c2052bf6a837de4799b634754a36374348da0184",
+        "win_arm64",
+        "bfff5584740caa1e84375f53d3e7dc2dd12051d5c56e3bc3611c76c6e2300c76",
+        "ffmpeg-win-aarch64-v9.0.1.exe",
+    ),
+    ("darwin", "x86_64"): (
+        "9a/ba/3fec33193ac1ac28eb1a096d753955fa1db6cb09affc9eb935f3f6abbb2f",
+        "macosx_10_13_x86_64",
+        "f9cbd6416cf0238f0e94167d91b3326b22d4588eeae1fd788c2e7cac9fc0c7c5",
+        "ffmpeg-macos-x86_64-v9.0.2",
+    ),
+    ("darwin", "arm64"): (
+        "dc/4d/6dd3d55215c69761ffcdd5042ac761cc8b70f2777f363e0e7850336523d0",
+        "macosx_12_0_arm64",
+        "113f7c0b6ea4bbc67005ddb0d8b63ed27a35b01c13c79ea9c459442f627aa4f3",
+        "ffmpeg-macos-aarch64-v9.0",
+    ),
+}
+FFMPEG_WHEEL_LIMIT = 80 * 1024**2
+FFMPEG_EXEC_LIMIT = 200 * 1024**2
+FFMPEG_DOWNLOAD_SECONDS = 180
 CACHE_KEY = "custom.music_cache"
 SEARCH_KEY = "custom.music_search"
 CFG_PROXY = "custom.music_proxy"
@@ -74,6 +126,7 @@ GOOD_WORDS = ("official", "官方", "music video", "audio", "topic", "高音質"
 
 _yt_dlp = None
 _download_lock = asyncio.Lock()
+_ffmpeg_install_lock = threading.Lock()
 
 
 # --------------------------------------------------------------------- 基础工具
@@ -82,6 +135,116 @@ _download_lock = asyncio.Lock()
 def _ensure_dir() -> pathlib.Path:
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     return WORK_DIR
+
+
+class FFmpegError(RuntimeError):
+    pass
+
+
+def _ffmpeg_wheel():
+    if sys.maxsize <= 2**32:
+        return None
+    if sys.platform == "linux":
+        try:
+            libc = os.confstr("CS_GNU_LIBC_VERSION") or ""
+        except (OSError, ValueError):
+            return None
+        glibc = re.fullmatch(r"glibc (\d+)\.(\d+)(?:\.\d+)?", libc)
+        if not glibc or tuple(map(int, glibc.groups())) < (2, 28):
+            return None  # Linux wheels need glibc, not Alpine's musl.
+    machine = sysconfig.get_platform() if sys.platform == "win32" else platform.machine().lower()
+    return FFMPEG_WHEELS.get((sys.platform, machine))
+
+
+def _ffmpeg_filename(tool: str) -> str:
+    return tool + (".exe" if os.name == "nt" else "")
+
+
+def _managed_ffmpeg(wheel) -> pathlib.Path:
+    return FFMPEG_DIR / FFMPEG_WHEEL_VERSION / wheel[1] / _ffmpeg_filename("ffmpeg")
+
+
+def _executable(path: pathlib.Path) -> bool:
+    return path.is_file() and os.access(path, os.X_OK)
+
+
+def _find_ffmpeg(wheel) -> Optional[str]:
+    configured = os.environ.get("PGM_MUSIC_FFMPEG", "").strip()
+    if configured:
+        path = pathlib.Path(configured).expanduser()
+        if not path.is_absolute() or not _executable(path) or (
+            os.name == "nt" and path.suffix.lower() != ".exe"
+        ):
+            raise FFmpegError("PGM_MUSIC_FFMPEG 无效，请填写 FFmpeg 可执行文件的绝对路径。")
+        return str(path)
+    if system := shutil.which(_ffmpeg_filename("ffmpeg")):
+        return os.path.abspath(system)
+    if wheel and _executable(path := _managed_ffmpeg(wheel)):
+        return str(path.absolute())
+    return None
+
+
+def _find_ffprobe(ffmpeg: Optional[str]) -> Optional[str]:
+    name = _ffmpeg_filename("ffprobe")
+    if ffmpeg and _executable(sibling := pathlib.Path(ffmpeg).with_name(name)):
+        return str(sibling)
+    return shutil.which(name)
+
+
+def _pull_ffmpeg(wheel, destination: pathlib.Path) -> None:
+    address, tag, checksum, member = wheel
+    url = f"https://files.pythonhosted.org/packages/{address}/imageio_ffmpeg-{FFMPEG_WHEEL_VERSION}-py3-none-{tag}.whl"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="download-", dir=destination.parent) as directory:
+        archive = pathlib.Path(directory) / "ffmpeg.whl"
+        binary = pathlib.Path(directory) / destination.name
+        digest = sha256()
+        total = 0
+        deadline = time.monotonic() + FFMPEG_DOWNLOAD_SECONDS
+        # The pinned wheel is treated as data; do not install or execute its Python code.
+        with httpx.Client(timeout=20.0, follow_redirects=False) as client:
+            with client.stream("GET", url) as response, archive.open("wb") as handle:
+                response.raise_for_status()
+                for chunk in response.iter_bytes(1 << 16):
+                    total += len(chunk)
+                    if total > FFMPEG_WHEEL_LIMIT or time.monotonic() > deadline:
+                        raise FFmpegError("FFmpeg 安装包过大或下载超时。")
+                    digest.update(chunk)
+                    handle.write(chunk)
+        if digest.hexdigest() != checksum:
+            raise FFmpegError("FFmpeg 安装包校验失败，未安装。")
+        with zipfile.ZipFile(archive) as package:
+            entry = package.getinfo(f"imageio_ffmpeg/binaries/{member}")
+            if not 0 < entry.file_size <= FFMPEG_EXEC_LIMIT:
+                raise FFmpegError("FFmpeg 安装包中的可执行文件大小异常。")
+            with package.open(entry) as source, binary.open("wb") as handle:
+                shutil.copyfileobj(source, handle, length=1 << 16)
+        binary.chmod(0o700)
+        result = subprocess.run(
+            [str(binary.absolute()), "-version"],
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=15,
+        )
+        if result.returncode or not result.stdout.startswith(b"ffmpeg version "):
+            raise FFmpegError("下载的 FFmpeg 无法在当前环境运行。")
+        binary.replace(destination)
+
+
+def _ensure_ffmpeg() -> str:
+    wheel = _ffmpeg_wheel()
+    with _ffmpeg_install_lock:
+        if ffmpeg := _find_ffmpeg(wheel):
+            return ffmpeg
+        if not wheel:
+            raise FFmpegError("当前平台没有可自动安装的 FFmpeg，请用系统包安装并加入 PATH。")
+        destination = _managed_ffmpeg(wheel)
+        try:
+            _pull_ffmpeg(wheel, destination)
+        except FFmpegError:
+            raise
+        except (OSError, httpx.HTTPError, zipfile.BadZipFile, KeyError, subprocess.SubprocessError) as exc:
+            logs.warning("FFmpeg 自动准备失败：%s", type(exc).__name__)
+            raise FFmpegError("自动准备 FFmpeg 失败，请检查网络和目录权限，或手动安装并加入 PATH。") from exc
+        return str(destination.absolute())
 
 
 def _ensure_ytdlp():
@@ -139,11 +302,14 @@ def _fmt_duration(seconds) -> str:
     return f"{hours}:{minutes:02d}:{sec:02d}" if hours else f"{minutes}:{sec:02d}"
 
 
-def _probe_duration(path: str) -> int:
+def _probe_duration(path: str, ffmpeg: str) -> int:
     """用 ffprobe 取真实时长：环境里没有 hachoir，Telethon 自己填不了。"""
     try:
+        probe = _find_ffprobe(ffmpeg)
+        if not probe:
+            return 0
         result = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+            [probe, "-v", "error", "-show_entries", "format=duration",
              "-of", "default=nw=1:nk=1", path],
             capture_output=True, text=True, timeout=30,
         )
@@ -292,9 +458,20 @@ def _diag_sync(proxy: Optional[str]) -> list[str]:
         lines.append("ℹ️ 未装 PySocks（新版 yt-dlp 自带 socks 支持，以最后一行实测为准）")
     else:
         lines.append("✅ PySocks 已安装")
-    for tool in ("ffmpeg", "ffprobe"):
-        path = shutil.which(tool)
-        lines.append(f"{'✅' if path else '❌'} {tool} <code>{html.escape(path or '未找到')}</code>")
+    try:
+        wheel = _ffmpeg_wheel()
+        ffmpeg = _find_ffmpeg(wheel)
+        if ffmpeg:
+            lines.append(f"✅ ffmpeg <code>{html.escape(ffmpeg)}</code>")
+        elif wheel:
+            lines.append("ℹ️ 未找到 ffmpeg，首次转码时会自动下载。")
+        else:
+            lines.append("❌ 当前平台需自行安装 ffmpeg。")
+        ffprobe = _find_ffprobe(ffmpeg)
+        lines.append(f"✅ ffprobe <code>{html.escape(ffprobe)}</code>" if ffprobe
+                     else "ℹ️ 未找到 ffprobe，将使用搜索结果中的时长。")
+    except FFmpegError as exc:
+        lines.append(f"❌ {html.escape(str(exc))}")
     if proxy:
         lines.append(f"✅ 代理 <code>{html.escape(proxy)}</code>")
     else:
@@ -429,9 +606,9 @@ def _parallel_download(
     return total
 
 
-def _to_mp3(source: str, dest: str, title: str, performer: str) -> str:
+def _to_mp3(source: str, dest: str, title: str, performer: str, ffmpeg: str) -> str:
     command = [
-        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
         "-i", source, "-vn", "-c:a", "libmp3lame", "-q:a", "0",
     ]
     if title:
@@ -448,7 +625,7 @@ def _to_mp3(source: str, dest: str, title: str, performer: str) -> str:
 
 
 def _yt_download_sync(
-    url: str, stem: str, proxy: Optional[str], progress_hook
+    url: str, stem: str, proxy: Optional[str], progress_hook, ffmpeg: str
 ) -> tuple[str, dict]:
     yt_dlp = _ensure_ytdlp()
     directory = _ensure_dir()
@@ -464,6 +641,7 @@ def _yt_download_sync(
         "fragment_retries": 5,
         "socket_timeout": 30,
         "noprogress": True,
+        "ffmpeg_location": ffmpeg,
         # YouTube 会随机把单连接掐到 100 KB/s 以下。并发分片 + 低于 100 KB/s
         # 就断线重来，实测能把这首歌稳定压在 10~12 秒（不加这两项会在
         # 8 秒和 100 秒之间反复横跳）。
@@ -691,6 +869,7 @@ async def _deliver(message: Message, client: AsyncClient, item: dict) -> None:
 
     stem = directory / f"yt_{file_id}"
     loop = asyncio.get_running_loop()
+    ffmpeg = await asyncio.to_thread(_ensure_ffmpeg)
 
     proxy = proxy_of()
     info = await loop.run_in_executor(None, _yt_resolve, item["url"], proxy)
@@ -708,17 +887,17 @@ async def _deliver(message: Message, client: AsyncClient, item: dict) -> None:
         await loop.run_in_executor(
             None, _parallel_download, info["url"], raw_path, proxy, PARALLEL_WORKERS
         )
-        await loop.run_in_executor(None, _to_mp3, raw_path, path, title, performer)
+        await loop.run_in_executor(None, _to_mp3, raw_path, path, title, performer, ffmpeg)
     except Exception:
         # 并行分片这条路走不通就退回 yt-dlp 自带的下载器，别让人什么都拿不到。
         for leftover in directory.glob(f"yt_{file_id}.*"):
             with contextlib.suppress(Exception):
                 os.remove(leftover)
         path, info = await loop.run_in_executor(
-            None, _yt_download_sync, item["url"], f"yt_{file_id}", proxy, None
+            None, _yt_download_sync, item["url"], f"yt_{file_id}", proxy, None, ffmpeg
         )
 
-    duration = _probe_duration(path) or int(item.get("duration") or 0)
+    duration = await asyncio.to_thread(_probe_duration, path, ffmpeg) or int(item.get("duration") or 0)
     thumb = await _fetch_thumb(client, thumb_url, stem)
 
     meta = {
@@ -807,9 +986,6 @@ async def music(message: Message, client: AsyncClient):
         lines = await asyncio.get_running_loop().run_in_executor(None, _diag_sync, proxy_of())
         return await message.edit("ℹ️ <b>自检结果</b>\n\n" + "\n".join(lines), parse_mode="html")
 
-    if not shutil.which("ffmpeg"):
-        return await message.edit("缺少 `ffmpeg`，请先安装后再用。", parse_mode="md")
-
     if head in ("cfg", "config"):
         return await message.edit(
             "**当前配置**\n\n"
@@ -882,6 +1058,8 @@ async def music(message: Message, client: AsyncClient):
             try:
                 await _deliver(message, client, item)
                 return
+            except FFmpegError as exc:
+                return await message.edit(f"❌ {html.escape(str(exc))}", parse_mode="html")
             except Exception as exc:
                 logs.warning("音乐候选下载失败：%s", type(exc).__name__)
                 continue
