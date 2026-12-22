@@ -1,5 +1,11 @@
 # -*- coding: utf-8 -*-
 import os
+import hashlib
+import platform
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
 import json
 import tarfile
 import asyncio
@@ -18,9 +24,132 @@ except ImportError:
     pip_install("aiohttp")
     import aiohttp
 
-# --- 全局变量和辅助函数 ---
-plugins_dir = os.path.abspath(os.path.dirname(__file__))
-speedtest_bin_path = os.path.join(plugins_dir, "speedtest")
+# 固定 Ookla 官方 1.2.0 发布包。分别固定压缩包和可执行文件，旧缓存也要校验。
+PACKAGES = {
+    "win64.zip": ("13e3d888b845d301a556419e31f14ab9bff57e3f06089ef2fd3bdc9ba6841efa",
+                  "c73c4ac2a7cdc48829fe0f9d7ec91ca41c8b434490d4eb3205aad69c7aa3b921"),
+    "linux-x86_64.tgz": ("5690596c54ff9bed63fa3732f818a05dbc2db19ad36ed68f21ca5f64d5cfeeb7",
+                         "31f1124c5ab8acdae6b9fe1741e704df420f9f2e7d429679fabe62075453c051"),
+    "linux-aarch64.tgz": ("3953d231da3783e2bf8904b6dd72767c5c6e533e163d3742fd0437affa431bd3",
+                          "d99fa13293f658b53eaa79fe81f4b210db39fdfc1e9698f33da3f234a6008df7"),
+    "linux-armhf.tgz": ("e45fcdebbd8a185553535533dd032d6b10bc8c64eee4139b1147b9c09835d08d",
+                        "66ad57568664e6f8580e14ad67316a57038fd22b30548bef98531df4ebcc8956"),
+}
+ARCHIVE_LIMIT = 4 * 1024**2
+PROGRAM_LIMIT = 8 * 1024**2
+PLUGIN_DIR = Path(__file__).resolve().parent
+CACHE_DIR = Path("data") / "speedtest-cli"
+_install_lock = asyncio.Lock()
+
+
+class CLIError(RuntimeError):
+    pass
+
+
+def _package(system, machine, windows_build=0):
+    machine = machine.lower()
+    if system == "Windows":
+        if machine in {"amd64", "x86_64"} or (
+            machine in {"arm64", "aarch64"} and windows_build >= 22000
+        ):
+            return "win64.zip"  # Windows 11 on Arm 使用系统 x64 模拟，不冒充原生包。
+    if system == "Linux":
+        return {
+            "amd64": "linux-x86_64.tgz", "x86_64": "linux-x86_64.tgz",
+            "arm64": "linux-aarch64.tgz", "aarch64": "linux-aarch64.tgz",
+            "armv8l": "linux-armhf.tgz", "armv7l": "linux-armhf.tgz", "armv6l": "linux-armhf.tgz",
+        }.get(machine)
+    return None
+
+
+def _verified(path, digest):
+    if not path.is_file() or path.is_symlink() or not os.access(path, os.X_OK):
+        return False
+    with path.open("rb") as stream:
+        data = stream.read(PROGRAM_LIMIT + 1)
+    return len(data) <= PROGRAM_LIMIT and hashlib.sha256(data).hexdigest() == digest
+
+
+async def _download(package):
+    url = f"https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-{package}"
+    timeout = aiohttp.ClientTimeout(total=35)
+    async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
+        async with session.get(url, allow_redirects=False) as response:
+            if response.status != 200:
+                raise CLIError(f"Ookla 下载返回 HTTP {response.status}，请重试或自行安装官方 CLI。")
+            content = bytearray()
+            async for chunk in response.content.iter_chunked(64 * 1024):
+                if len(content) + len(chunk) > ARCHIVE_LIMIT:
+                    raise CLIError("Ookla 安装包太大，已停止下载。")
+                content.extend(chunk)
+    return content
+
+
+def _install(package, data, path):
+    archive_hash, exe_hash = PACKAGES[package]
+    if hashlib.sha256(data).hexdigest() != archive_hash:
+        raise CLIError("Ookla 安装包校验失败，未运行。请检查网络或更新插件。")
+    # 只读取固定成员，不允许归档提供目标文件名或路径。
+    if package.endswith(".zip"):
+        with zipfile.ZipFile(BytesIO(data)) as archive, archive.open("speedtest.exe") as source:
+            binary = source.read(PROGRAM_LIMIT + 1)
+    else:
+        with tarfile.open(fileobj=BytesIO(data), mode="r:gz") as archive:
+            member = archive.getmember("speedtest")
+            if not member.isfile() or member.size > PROGRAM_LIMIT:
+                raise CLIError("Ookla 安装包里的程序无效。")
+            with archive.extractfile(member) as source:
+                binary = source.read(PROGRAM_LIMIT + 1)
+    if len(binary) > PROGRAM_LIMIT or hashlib.sha256(binary).hexdigest() != exe_hash:
+        raise CLIError("Ookla 程序校验失败，未运行。")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    name = Path(tmp.name)
+    try:
+        with tmp:
+            tmp.write(binary)
+        name.chmod(0o755)
+        os.replace(name, path)
+    finally:
+        name.unlink(missing_ok=True)
+
+
+async def _ensure_cli(message):
+    system = platform.system()
+    exe = "speedtest.exe" if system == "Windows" else "speedtest"
+    # 仅从明确加入 PATH 的绝对目录取管理员安装的程序，排除 Windows 隐式当前目录。
+    for directory in os.get_exec_path():
+        if not os.path.isabs(directory) or Path(directory).resolve() == Path.cwd():
+            continue
+        candidate = Path(directory) / exe
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            try:
+                info = await run_command([str(candidate), "--version"], timeout=5)
+                if b"speedtest by ookla" in info.lower():
+                    return candidate
+            except (OSError, RuntimeError, asyncio.TimeoutError):
+                pass  # Debian/PyPI 的同名 speedtest-cli 不是 Ookla 工具。
+    machine = platform.machine()
+    build = sys.getwindowsversion().build if system == "Windows" else 0
+    package = _package(system, machine, build)
+    if not package:
+        raise CLIError(f"尚无适用于 {system}/{machine} 的自动下载包，请先安装可运行的 Ookla CLI 并加入 PATH。")
+    digest = PACKAGES[package][1]
+    target = (CACHE_DIR / package / exe).resolve()
+    async with _install_lock:
+        for path in (target, PLUGIN_DIR / exe):
+            if await asyncio.to_thread(_verified, path, digest):
+                return path
+        await message.edit("⏳ 正在从 Ookla 下载并校验 Speedtest CLI…")
+        content = await _download(package)
+        await asyncio.to_thread(_install, package, content, target)
+        try:
+            await run_command([str(target), "--version"], timeout=5)
+        except (OSError, RuntimeError, asyncio.TimeoutError) as exc:
+            # 不保留当前机器无法运行的程序，下一次也给出可操作的错误。
+            target.unlink(missing_ok=True)
+            raise CLIError("官方 CLI 无法在此系统运行。请确认架构、可执行权限（Windows 11 ARM 需启用 x64 模拟），或手动安装 Ookla CLI 并加入 PATH。") from exc
+        return target
 
 
 def convert_size(b, suffix="B", factor=1024):
@@ -31,14 +160,23 @@ def convert_size(b, suffix="B", factor=1024):
         b /= factor
 
 
-async def run_command(command: list) -> bytes:
+async def run_command(command: list, timeout=150) -> bytes:
     """异步执行外部命令并返回输出"""
     process = await asyncio.create_subprocess_exec(
         *command,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE
     )
-    stdout, stderr = await process.communicate()
+    try:
+        stdout, stderr = await asyncio.wait_for(process.communicate(), timeout)
+    except (asyncio.TimeoutError, asyncio.CancelledError):
+        if process.returncode is None:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
+        await process.communicate()
+        raise
     if process.returncode != 0:
         raise RuntimeError(stderr.decode('utf-8', errors='ignore').strip())
     return stdout
@@ -103,34 +241,14 @@ async def speedtest(message: Message):
 
     arg = message.parameter[0] if message.parameter else None
 
-    if not os.path.exists(speedtest_bin_path):
-        await message.edit("⏳ 首次运行，正在下载 Speedtest CLI…")
-        arch = os.uname().machine
-        if arch == "aarch64":
-            arch = "aarch64"
-        elif "arm" in arch:
-            arch = "armhf"
-        else:
-            arch = "x86_64"
-
-        url = f'https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-linux-{arch}.tgz'
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(url) as response:
-                    response.raise_for_status()
-                    content = await response.read()
-
-            with tarfile.open(fileobj=BytesIO(content), mode="r:gz") as tar:
-                tar.extract("speedtest", path=plugins_dir)
-
-            if not os.path.exists(speedtest_bin_path):
-                raise FileNotFoundError("解压失败，未找到 'speedtest' 文件。")
-
-        except Exception as e:
-            logs.warning("Speedtest CLI 下载或解压失败：%s", type(e).__name__)
-            return await message.edit("❌ 无法准备 Speedtest CLI，请检查网络和插件目录权限后重试。")
-
-    base_command = [speedtest_bin_path, "--format=json-pretty", "--progress=no", "--accept-license", "--accept-gdpr"]
+    try:
+        cli = await _ensure_cli(message)
+    except CLIError as exc:
+        return await message.edit(f"❌ {exc}")
+    except (OSError, aiohttp.ClientError, asyncio.TimeoutError) as exc:
+        logs.warning("Speedtest CLI 准备失败：%s", type(exc).__name__)
+        return await message.edit("❌ 无法准备 Speedtest CLI。请检查 Ookla 网络连接和 data 目录的写入权限，或先安装官方 CLI 并加入 PATH。")
+    base_command = [str(cli), "--format=json-pretty", "--progress=no", "--accept-license", "--accept-gdpr"]
 
     if arg == 'list':
         await message.edit("⏳ 正在获取服务器列表…")
