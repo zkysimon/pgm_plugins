@@ -8,7 +8,6 @@
       "size": "39.588 kb",
       "supported": true,
       "des": "跨群封禁、解封与禁言管理",
-      "des-short": "跨群封禁、解封与禁言管理",
       "des_short": "跨群封禁、解封与禁言管理"
     },
     {
@@ -19,7 +18,6 @@
       "size": "2.231 kb",
       "supported": true,
       "des": "按规则处理贴纸回复",
-      "des-short": "按规则处理贴纸回复",
       "des_short": "按规则处理贴纸回复"
     },
     {
@@ -30,7 +28,6 @@
       "size": "1.777 kb",
       "supported": true,
       "des": "在群里一键提醒管理员",
-      "des-short": "在群里一键提醒管理员",
       "des_short": "在群里一键提醒管理员"
     },
     {
@@ -41,7 +38,6 @@
       "size": "2.686 kb",
       "supported": true,
       "des": "为转发媒体补充说明",
-      "des-short": "为转发媒体补充说明",
       "des_short": "为转发媒体补充说明"
     },
     {
@@ -52,7 +48,6 @@
       "size": "4.146 kb",
       "supported": true,
       "des": "查询银行卡 BIN 的公开发行信息",
-      "des-short": "查询银行卡 BIN 的公开发行信息",
       "des_short": "查询银行卡 BIN 的公开发行信息"
     },
     {
@@ -63,7 +58,6 @@
       "size": "10.376 kb",
       "supported": true,
       "des": "删除指定区间内自己发送的消息",
-      "des-short": "删除指定区间内自己发送的消息",
       "des_short": "删除指定区间内自己发送的消息"
     },
     {
@@ -74,7 +68,6 @@
       "size": "5.18 kb",
       "supported": true,
       "des": "DuckDuckGo 邮箱别名工具",
-      "des-short": "DuckDuckGo 邮箱别名工具",
       "des_short": "DuckDuckGo 邮箱别名工具"
     },
     {
@@ -85,7 +78,6 @@
       "size": "21.67 kb",
       "supported": true,
       "des": "快速删除自己发送的消息",
-      "des-short": "快速删除自己发送的消息",
       "des_short": "快速删除自己发送的消息"
     },
     {
@@ -96,7 +88,6 @@
       "size": "4.276 kb",
       "supported": true,
       "des": "将两个 Emoji 融合成贴纸",
-      "des-short": "将两个 Emoji 融合成贴纸",
       "des_short": "将两个 Emoji 融合成贴纸"
     },
     {
@@ -107,7 +98,6 @@
       "size": "18.471 kb",
       "supported": true,
       "des": "基于 OpenAI 兼容接口的自动翻译",
-      "des-short": "基于 OpenAI 兼容接口的自动翻译",
       "des_short": "基于 OpenAI 兼容接口的自动翻译"
     },
     {
@@ -118,7 +108,6 @@
       "size": "4.47 kb",
       "supported": true,
       "des": "统计群内已注销账号",
-      "des-short": "统计群内已注销账号",
       "des_short": "统计群内已注销账号"
     },
     {
@@ -129,7 +118,6 @@
       "size": "5.373 kb",
       "supported": true,
       "des": "查询群成员的入群时间",
-      "des-short": "查询群成员的入群时间",
       "des_short": "查询群成员的入群时间"
     },
     {
@@ -140,7 +128,6 @@
       "size": "5.756 kb",
       "supported": true,
       "des": "查询 Telegram 群组或用户信息",
-      "des-short": "查询 Telegram 群组或用户信息",
       "des_short": "查询 Telegram 群组或用户信息"
     },
     {
@@ -151,7 +138,6 @@
       "size": "13.155 kb",
       "supported": true,
       "des": "发起群内抽奖",
-      "des-short": "发起群内抽奖",
       "des_short": "发起群内抽奖"
     },
     {
@@ -162,7 +148,6 @@
       "size": "13.232 kb",
       "supported": true,
       "des": "小米 MiMo 文本转语音",
-      "des-short": "小米 MiMo 文本转语音",
       "des_short": "小米 MiMo 文本转语音"
     },
     {
@@ -173,7 +158,6 @@
       "size": "7.515 kb",
       "supported": true,
       "des": "查看消息字段用于调试",
-      "des-short": "查看消息字段用于调试",
       "des_short": "查看消息字段用于调试"
     },
     {
@@ -184,7 +168,6 @@
       "size": "19.847 kb",
       "supported": true,
       "des": "微软 Edge 文本转语音",
-      "des-short": "微软 Edge 文本转语音",
       "des_short": "微软 Edge 文本转语音"
     },
     {
@@ -195,7 +178,6 @@
       "size": "40.224 kb",
       "supported": true,
       "des": "音乐搜索工具",
-      "des-short": "音乐搜索工具",
       "des_short": "音乐搜索工具"
     },
     {
@@ -206,7 +188,6 @@
       "size": "67.213 kb",
       "supported": true,
       "des": "生成群聊复古报纸",
-      "des-short": "生成群聊复古报纸",
       "des_short": "生成群聊复古报纸"
     },
     {
@@ -217,7 +198,6 @@
       "size": "6.839 kb",
       "supported": true,
       "des": "保存、删除和读取笔记",
-      "des-short": "保存、删除和读取笔记",
       "des_short": "保存、删除和读取笔记"
     },
     {
@@ -228,7 +208,6 @@
       "size": "93.318 kb",
       "supported": true,
       "des": "OpenAI 兼容对话与生图",
-      "des-short": "OpenAI 兼容对话与生图",
       "des_short": "OpenAI 兼容对话与生图"
     },
     {
@@ -239,7 +218,6 @@
       "size": "12.696 kb",
       "supported": true,
       "des": "查看并管理 PagerMaid SQLite 键值",
-      "des-short": "查看并管理 PagerMaid SQLite 键值",
       "des_short": "查看并管理 PagerMaid SQLite 键值"
     },
     {
@@ -250,7 +228,6 @@
       "size": "34.328 kb",
       "supported": true,
       "des": "私聊入群验证管理",
-      "des-short": "私聊入群验证管理",
       "des_short": "私聊入群验证管理"
     },
     {
@@ -261,7 +238,6 @@
       "size": "4.011 kb",
       "supported": true,
       "des": "生成或解码二维码",
-      "des-short": "生成或解码二维码",
       "des_short": "生成或解码二维码"
     },
     {
@@ -272,7 +248,6 @@
       "size": "116.238 kb",
       "supported": true,
       "des": "把对话渲染成贴纸",
-      "des-short": "把对话渲染成贴纸",
       "des_short": "把对话渲染成贴纸"
     },
     {
@@ -283,7 +258,6 @@
       "size": "5.624 kb",
       "supported": true,
       "des": "查询汇率",
-      "des-short": "查询汇率",
       "des_short": "查询汇率"
     },
     {
@@ -294,7 +268,6 @@
       "size": "13.906 kb",
       "supported": true,
       "des": "使用 Speedtest CLI 测速",
-      "des-short": "使用 Speedtest CLI 测速",
       "des_short": "使用 Speedtest CLI 测速"
     },
     {
@@ -305,7 +278,6 @@
       "size": "15.279 kb",
       "supported": true,
       "des": "贴纸包与贴纸转换工具",
-      "des-short": "贴纸包与贴纸转换工具",
       "des_short": "贴纸包与贴纸转换工具"
     }
   ]

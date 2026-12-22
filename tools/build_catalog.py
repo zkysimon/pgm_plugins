@@ -61,7 +61,8 @@ def main():
             "size": f"{len(content) / 1000} kb",
             "supported": True,
             "des": description,
-            "des-short": description,
+            # RustMaid treats des-short as an alias of des_short and rejects
+            # an entry containing both. Historical Modify/Pyro use des_short.
             "des_short": description,
         })
 
