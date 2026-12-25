@@ -10,6 +10,13 @@ from pagermaid.services import bot, sqlite
 from pagermaid.utils import alias_command, logs
 from pagermaid.listener import listener
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = sqlite.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 
 # --- 数据库辅助函数 ---
 
@@ -292,8 +299,13 @@ async def create_lottery(
     command="lottery",
     groups_only=True,
     need_admin=True,
-    parameters="&lt;奖品数/总人数&gt; &lt;关键词&gt; &lt;标题&gt; | 强制开奖",
-    description="在当前群组或话题发起抽奖；进度在重启后保留。"
+    parameters="<奖品数/总人数> <关键词> <标题> | 强制开奖",
+    description=(
+        "管理员可在当前群组或话题内发起抽奖，成员发送关键词参加。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('lottery')} <奖品数/总人数> <关键词> <标题>`：发起抽奖，人满开奖\n"
+        f"`{_HELP_PREFIX}{alias_command('lottery')} 1/10 参加 读书会`：示例：10 人参加后抽出 1 名\n"
+        f"`{_HELP_PREFIX}{alias_command('lottery')} 强制开奖`：提前开奖；若结果未成功发出，可重发已保存的结果"
+    ),
 )
 async def lottery_command(message: Message):
     """处理抽奖控制命令"""

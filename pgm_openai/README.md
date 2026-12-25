@@ -2,6 +2,8 @@
 
 安装：`-apt install pgm_openai`。默认命令是 `-openai`，不是 `-pgm_openai`。设置了别名就用实际别名。
 
+查看帮助：`-help openai`。
+
 - `-openai <问题>`：问聊天模型。可以附图，或回复一条消息再提问，携带可读取的回复链。
 - `-openai image <描述>`：生成图片；有符合条件的参考图时会调用图片编辑接口，需要服务端支持。
 - `-openai set_api_key <密钥>` / `-openai set_base_url <URL>`：设置密钥和接口；地址留空恢复默认，密钥请在收藏夹设置。

@@ -12,6 +12,13 @@ from pagermaid.enums import Message
 from pagermaid.services import sqlite
 from pagermaid.utils import logs, alias_command
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = sqlite.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 from telethon.tl.functions.contacts import BlockRequest
 from telethon.tl.functions.folders import EditPeerFoldersRequest
 from telethon.tl.functions.messages import DeleteHistoryRequest, GetCommonChatsRequest
@@ -894,7 +901,26 @@ async def pmcaptcha_outgoing_handler(message: Message):
     await _run_outgoing_logic(message)
 
 
-@listener(is_plugin=True, outgoing=True, need_admin=True, command="pmcaptcha", description="私聊验证插件管理", parameters="on/off/status/help/add/del/timeout/tries/common/history")
+@listener(
+    is_plugin=True,
+    outgoing=True,
+    need_admin=True,
+    command="pmcaptcha",
+    description=(
+        "管理陌生人私聊验证及免验证规则。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('pmcaptcha')} status`：查看开关、配置和验证统计\n"
+        f"`{_HELP_PREFIX}{alias_command('pmcaptcha')} on`：开启验证\n"
+        f"`{_HELP_PREFIX}{alias_command('pmcaptcha')} off`：关闭验证并取消待处理挑战\n"
+        f"`{_HELP_PREFIX}{alias_command('pmcaptcha')} add`：在目标私聊中将对方标记为已通过\n"
+        f"`{_HELP_PREFIX}{alias_command('pmcaptcha')} del`：在目标私聊中重置验证记录，不拉黑\n"
+        f"`{_HELP_PREFIX}{alias_command('pmcaptcha')} timeout &lt;秒&gt;`：设置验证超时，最少 10 秒\n"
+        f"`{_HELP_PREFIX}{alias_command('pmcaptcha')} tries &lt;次数&gt;`：设置最多答错次数，至少 1 次\n"
+        f"`{_HELP_PREFIX}{alias_command('pmcaptcha')} common &lt;数量&gt;`：设置按共同群组数免验证，0 为关闭\n"
+        f"`{_HELP_PREFIX}{alias_command('pmcaptcha')} history &lt;数量&gt;`：设置按历史消息数免验证，0 为关闭\n"
+        f"`{_HELP_PREFIX}{alias_command('pmcaptcha')} help`：查看详细规则"
+    ),
+    parameters="[子命令] [参数]",
+)
 async def pmcaptcha_command(message: Message):
     args = message.parameter or []
     if args and args[0].lower() == "off":

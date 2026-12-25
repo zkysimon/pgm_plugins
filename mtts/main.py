@@ -34,6 +34,13 @@ from pagermaid.listener import listener
 from pagermaid.utils import alias_command
 from pagermaid.services import sqlite
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = sqlite.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 logger = logging.getLogger(__name__)
 
 # --------------------------------------------------------------------- 常量
@@ -314,7 +321,15 @@ async def _synthesize(module, text: str, config: dict, mp3_path: str) -> None:
 
 @listener(
     command="mtts",
-    description="用 Edge TTS 朗读输入或回复的文字。没有文字或回复时显示详细用法。",
+    description=(
+        "用 Edge TTS 将文字朗读成语音。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('mtts')} [文字]`：朗读输入的文字；回复一条文字消息时可不填\n"
+        f"`{_HELP_PREFIX}{alias_command('mtts')} list <关键词>`：按地区或名称搜索音色，如 zh-CN\n"
+        f"`{_HELP_PREFIX}{alias_command('mtts')} setname <音色名>`：设置搜索结果中的音色\n"
+        f"`{_HELP_PREFIX}{alias_command('mtts')} setrate <百分比>`：调整语速，如 +30%\n"
+        f"`{_HELP_PREFIX}{alias_command('mtts')} setvolume <百分比>`：调整音量，如 -20%\n"
+        f"`{_HELP_PREFIX}{alias_command('mtts')} reset`：恢复默认音色、语速和音量"
+    ),
     parameters="[文字或子命令]",
 )
 async def mtts(msg: Message):

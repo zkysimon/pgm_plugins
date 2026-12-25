@@ -16,6 +16,14 @@ from urllib.parse import urlsplit
 from pagermaid.listener import listener
 from pagermaid.enums import Message
 from pagermaid.utils import pip_install, alias_command, logs
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 
 # 确保 aiohttp 依赖已安装
 try:
@@ -230,11 +238,17 @@ async def _prepare_result_photo(url: str) -> str | BytesIO:
         return url
 
 
-@listener(command="st",
-          need_admin=True,
-          description=f"用 Speedtest CLI 测速；不带参数自动选服务器。\n"
-                      f"示例：`-{alias_command('st')} list` 查看服务器列表。",
-          parameters="[list | 服务器 ID]")
+@listener(
+    command="st",
+    need_admin=True,
+    description=(
+        "用 Speedtest CLI 测量当前服务器的网络速度。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('st')}`：自动选择测速节点\n"
+        f"`{_HELP_PREFIX}{alias_command('st')} list`：查看可用节点及其 ID\n"
+        f"`{_HELP_PREFIX}{alias_command('st')} <节点编号>`：使用指定 ID 的节点测速"
+    ),
+    parameters="[list | 节点编号]",
+)
 async def speedtest(message: Message):
     """使用 Ookla Speedtest CLI 进行网络速度测试"""
     await message.edit("⏳ 正在准备测速环境…")

@@ -19,8 +19,9 @@ def load_plugin():
     spec = importlib.util.spec_from_file_location("plugin_speedtest", path)
     p = importlib.util.module_from_spec(spec)
     mods = {key: MagicMock() for key in (
-        "pagermaid.enums", "pagermaid.listener", "pagermaid.utils", "aiohttp",
+        "pagermaid.enums", "pagermaid.listener", "pagermaid.utils", "pagermaid.services", "aiohttp",
     )}
+    mods["pagermaid.services"].sqlite = {}
     mods["pagermaid.listener"].listener = lambda **kwargs: lambda func: func
     mods["pagermaid.utils"].alias_command = lambda command: command
     mods["aiohttp"].ClientError = ConnectionError

@@ -13,6 +13,13 @@ from pagermaid.enums import Message
 from pagermaid.services import bot, sqlite
 from pagermaid.utils import safe_remove, pip_install, alias_command
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = sqlite.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 from telethon.tl import types, functions
 
 try:
@@ -301,7 +308,16 @@ async def download_sticker_pack(message: Message, sticker_document):
 #   -s 命令
 # ===============================
 
-@listener(command="s", description="收藏贴纸或图片到个人贴纸包。", parameters="[贴纸包名/cancel]")
+@listener(
+    command="s",
+    description=(
+        "收藏贴纸、图片，或设置个人贴纸包。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('s')}`：回复贴纸或图片时收藏；未回复时查看当前贴纸包\n"
+        f"`{_HELP_PREFIX}{alias_command('s')} &lt;贴纸包名&gt;`：未回复时设置默认贴纸包，使用短名称\n"
+        f"`{_HELP_PREFIX}{alias_command('s')} cancel`：未回复时恢复默认贴纸包"
+    ),
+    parameters="[贴纸包名|cancel]",
+)
 async def sticker_add(message: Message):
     replied = await message.get_reply_message()
 
@@ -377,7 +393,13 @@ async def sticker_add(message: Message):
 #   图片转贴纸
 # ===============================
 
-@listener(command="pts", description="将图片转换为贴纸。")
+@listener(
+    command="pts",
+    description=(
+        "把图片制作成贴纸。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('pts')}`：回复一张图片，发送转换后的贴纸"
+    ),
+)
 async def sticker_make(message: Message):
     replied = await message.get_reply_message()
 
@@ -399,7 +421,13 @@ async def sticker_make(message: Message):
 #   贴纸转图片
 # ===============================
 
-@listener(command="stp", description="将静态贴纸转换为图片。")
+@listener(
+    command="stp",
+    description=(
+        "把静态贴纸转换成图片。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('stp')}`：回复一张静态 WebP 贴纸，发送转换后的图片"
+    ),
+)
 async def sticker_to_img(message: Message):
     replied = await message.get_reply_message()
 
@@ -417,7 +445,13 @@ async def sticker_to_img(message: Message):
         await message.edit(f"❌ 转换失败： `{str(e)}`")
 
 
-@listener(command="getstickers", description="获取整个贴纸包的贴纸。")
+@listener(
+    command="getstickers",
+    description=(
+        "把贴纸所在的整包导出为 ZIP 文件。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('getstickers')}`：回复包内任一张贴纸，下载并发送整包"
+    ),
+)
 async def get_stickers(message: Message):
     os.makedirs(os.path.join("data", "sticker"), exist_ok=True)
 

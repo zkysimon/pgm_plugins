@@ -4,6 +4,8 @@
 
 安装：`-apt install atadmin`
 
+查看帮助：`-help atadmin`。
+
 - `-atadmin`：使用默认留言提醒。
 - `-atadmin 麻烦看一下这条消息`：附上自定义留言。也可以回复需要处理的消息再发送。
 

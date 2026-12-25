@@ -6,6 +6,14 @@ import time
 from pagermaid.listener import listener
 from pagermaid.enums import Message
 from pagermaid.utils import logs, alias_command
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 from telethon.errors import FloodWaitError
 from telethon.utils import get_peer_id
 
@@ -177,7 +185,10 @@ async def fetch_own_message_ids(
     outgoing=True,
     ignore_edited=True,
     command="dd",
-    description="回复作为边界的消息，只删除当前话题（或普通会话）区间内自己发出的消息。",
+    description=(
+        "按消息范围删除自己发出的消息，只作用于当前话题或普通会话。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('dd')}`：回复范围的起点，从那条消息到本命令之间只删自己的消息"
+    ),
 )
 async def delete_down(message: Message):
     """回复某消息，删除从最新自己消息到该消息之间所有自己的消息。"""

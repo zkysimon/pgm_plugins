@@ -2,6 +2,8 @@
 
 安装：`-apt install pgmdb`
 
+查看帮助：`-help pgmdb`。
+
 只接受本人发出的命令，不允许 sudo 代用。操作 PagerMaid 的现有键值，不包含 Telegram 会话库。
 
 - `-pgmdb list [键名前缀]`：只列键名，折叠显示、逐行等宽，超长自动续发。在其他聊天执行时，实际清单只发到收藏夹。

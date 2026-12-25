@@ -14,8 +14,9 @@ def load_plugin():
     spec = importlib.util.spec_from_file_location("qr", path)
     plugin = importlib.util.module_from_spec(spec)
     modules = {name: MagicMock() for name in (
-        "pagermaid.enums", "pagermaid.listener", "pagermaid.utils",
+        "pagermaid.enums", "pagermaid.listener", "pagermaid.utils", "pagermaid.services",
     )}
+    modules["pagermaid.services"].sqlite = {}
     modules["pagermaid.listener"].listener = lambda **_: lambda handler: handler
     modules["pagermaid.utils"].alias_command = lambda _: "scan"
     with patch.dict(sys.modules, modules):

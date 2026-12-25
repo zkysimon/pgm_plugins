@@ -2,6 +2,8 @@
 
 安装：`-apt install aban`
 
+查看帮助：`-help aban`；其他命令可单独查询，例如 `-help refresh`。
+
 - `-aban`：查看帮助。
 - `-kick @example_user [原因]`：踢出并删除对方消息，对方之后仍可加入。
 - `-ban @example_user [原因]` / `-unban @example_user`：永久封禁并删除消息 / 解封。

@@ -8,6 +8,14 @@ from pagermaid.hook import Hook
 from pagermaid.listener import listener
 from pagermaid.config import Config
 from pagermaid.utils import pip_install, alias_command
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 
 # 使用 try...except ImportError 的方式安装依赖
 try:
@@ -22,7 +30,11 @@ class Rate:
         # 语言包已转换为 HTML 格式
         if Config.LANGUAGE == "en":
             self.lang_rate = {
-                "des": "Currency exchange rate plugin.",
+                "des": (
+                    "Look up exchange rates or convert an amount between two currencies.\n\n"
+                    f"`{_HELP_PREFIX}{alias_command('rate')}`: List supported currency codes\n"
+                    f"`{_HELP_PREFIX}{alias_command('rate')} &lt;from&gt; &lt;to&gt; [amount]`: Convert an amount (default: 1)"
+                ),
                 "arg": "&lt;from&gt; &lt;to&gt; [amount]",
                 "help": "ℹ️ <b>Currency exchange</b>\n\n"
                         "<b>Usage:</b> <code>{command} &lt;from&gt; &lt;to&gt; [amount]</code> (amount is optional)\n\n"
@@ -32,7 +44,12 @@ class Rate:
             }
         else:
             self.lang_rate = {
-                "des": "货币汇率插件",
+                "des": (
+                    "查询两种货币的汇率，也可按金额换算。\n\n"
+                    f"`{_HELP_PREFIX}{alias_command('rate')}`：查看支持的货币代码\n"
+                    f"`{_HELP_PREFIX}{alias_command('rate')} <源货币> <目标货币> [金额]`：换算指定金额，默认 1 单位\n"
+                    f"`{_HELP_PREFIX}{alias_command('rate')} USD CNY 100`：将 100 美元换算为人民币"
+                ),
                 "arg": "<源货币> <目标货币> [金额]",
                 "help": "ℹ️ <b>货币汇率</b>\n\n"
                         "<b>用法：</b><code>{command} &lt;源货币&gt; &lt;目标货币&gt; [金额]</code>\n\n"

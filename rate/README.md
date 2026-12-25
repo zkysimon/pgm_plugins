@@ -4,6 +4,8 @@
 
 安装：`-apt install rate`
 
+查看帮助：`-help rate`。
+
 - `-rate`：查看用法及支持的货币。
 - `-rate USD CNY`：查询 1 美元折合多少人民币。
 - `-rate USD CNY 100`：换算 100 美元。金额默认 1，货币代码不区分大小写。

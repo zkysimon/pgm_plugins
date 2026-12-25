@@ -27,6 +27,14 @@ from typing import Optional
 from pagermaid.enums import Message
 from pagermaid.listener import listener
 from pagermaid.utils import logs, pip_install, alias_command
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 
 try:
     from PIL import Image, ImageChops, ImageDraw, ImageFont
@@ -2927,7 +2935,10 @@ async def _fetch_units(client, chat_id, reply, count, exclude_id=None,
     is_plugin=True,
     outgoing=True,
     command="q",
-    description="回复消息，生成从该条开始的对话贴纸（默认 1 条，最多 50 条）。",
+    description=(
+        "把当前对话里的消息生成引用贴纸。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('q')} [数量]`：回复第一条消息后发送；默认取 1 条，最多 50 条"
+    ),
     parameters="[数量]",
 )
 async def quote(message: Message):

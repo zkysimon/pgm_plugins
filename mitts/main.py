@@ -16,6 +16,13 @@ from pagermaid.listener import listener
 from pagermaid.services import sqlite
 from pagermaid.utils import pip_install, alias_command
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = sqlite.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 try:
     import httpx
 except ModuleNotFoundError:
@@ -200,18 +207,17 @@ async def _synthesize(message: Message, config: dict, text: str) -> str | None:
 @listener(
     command="mitts",
     description=(
-        "用小米 MiMo-V2.5-TTS 朗读输入或回复的文字。"
-        "回复时可只填风格标签，例如 (萝莉音)。\n\n"
-        f"`-{alias_command('mitts')} setkey <密钥>`：设置 MiMo API 密钥\n"
-        f"`-{alias_command('mitts')} setbase &lt;URL&gt;`：设置接口地址（默认官方）\n"
-        f"`-{alias_command('mitts')} setvoice <音色>`：设置音色\n"
-        f"`-{alias_command('mitts')} setstyle <风格指令>`：设置持久风格指令\n"
-        f"`-{alias_command('mitts')} clrstyle`：清除风格指令\n"
-        f"`-{alias_command('mitts')} setfmt &lt;mp3|wav&gt;`：设置音频格式\n"
-        f"`-{alias_command('mitts')} list`：列出预置音色\n"
-        f"`-{alias_command('mitts')} status`：查看配置\n"
-        f"`-{alias_command('mitts')} reset`：恢复默认\n\n"
-        "文字可以包含风格标签，例如 (开心)你好、(唱歌)歌词、[笑]、[叹气]。"
+        "用小米 MiMo 朗读文字。首次使用请先在收藏夹设置 API 密钥。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('mitts')} [文字]`：朗读输入文字；回复文字消息时可不填，也可只写风格标签\n"
+        f"`{_HELP_PREFIX}{alias_command('mitts')} setkey <密钥>`：设置 MiMo API 密钥\n"
+        f"`{_HELP_PREFIX}{alias_command('mitts')} setbase <接口地址>`：设置接口地址，默认使用官方接口\n"
+        f"`{_HELP_PREFIX}{alias_command('mitts')} list`：列出预置音色\n"
+        f"`{_HELP_PREFIX}{alias_command('mitts')} setvoice <音色>`：选择预置音色\n"
+        f"`{_HELP_PREFIX}{alias_command('mitts')} setstyle <风格指令>`：设置之后朗读时使用的风格\n"
+        f"`{_HELP_PREFIX}{alias_command('mitts')} clrstyle`：清除已设置的风格\n"
+        f"`{_HELP_PREFIX}{alias_command('mitts')} setfmt <格式>`：选择 mp3 或 wav\n"
+        f"`{_HELP_PREFIX}{alias_command('mitts')} status`：查看当前配置\n"
+        f"`{_HELP_PREFIX}{alias_command('mitts')} reset`：恢复默认配置"
     ),
     is_plugin=True,
     parameters="[文字或子命令]",

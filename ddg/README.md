@@ -4,6 +4,8 @@
 
 安装：`-apt install ddg`
 
+查看帮助：`-help ddg`。
+
 - `-ddg login <用户名>`：请求登录验证码。
 - `-ddg login <用户名> <验证码>`：用邮件收到的验证码登录。
 - `-ddg`：登录后直接生成别名。

@@ -13,6 +13,13 @@ from pagermaid.hook import Hook
 from pagermaid.services import sqlite
 from pagermaid.utils import logs, pip_install, alias_command
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = sqlite.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 try:
     import httpx
 except ModuleNotFoundError:
@@ -225,16 +232,19 @@ def _set_enabled(chat_id: int, topic_id: int | None, enabled: bool) -> None:
     _save_scope_states(states)
 
 
-@listener(command="fy",
-          description=(
-              "翻译输入的文字；回复消息后不带参数可译成中文。"
-              "既无参数也无回复时，切换当前聊天或话题的自动翻译。\n\n"
-              f"`-{alias_command('fy')} all &lt;on|off&gt;`：开关全局翻译（单独设置优先）\n"
-              f"`-{alias_command('fy')} set <语言代码>`：设置目标语言，例如 en、ja、zh-CN\n"
-              f"`-{alias_command('fy')} model [模型名|reset]`：查看、设置或重置翻译模型\n"
-              f"`-{alias_command('fy')} status`：查看配置"
-          ),
-          parameters="[文字或子命令]")
+@listener(
+    command="fy",
+    description=(
+        "翻译文字、回复的消息，或自动翻译自己发送的消息。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('fy')} &lt;文字&gt;`：翻译为设定的目标语言\n"
+        f"`{_HELP_PREFIX}{alias_command('fy')}`：回复消息则译为中文；未回复则切换当前聊天或话题的自动翻译\n"
+        f"`{_HELP_PREFIX}{alias_command('fy')} all &lt;on|off&gt;`：设置全局自动翻译开关，单独设置过的聊天或话题优先\n"
+        f"`{_HELP_PREFIX}{alias_command('fy')} set &lt;语言代码&gt;`：设置目标语言，例如 en、ja 或 zh-CN\n"
+        f"`{_HELP_PREFIX}{alias_command('fy')} model [模型名|reset]`：查看、设置或恢复翻译模型\n"
+        f"`{_HELP_PREFIX}{alias_command('fy')} status`：查看当前配置"
+    ),
+    parameters="[文字或子命令]",
+)
 async def handle_fy_command(message: Message):
     """处理翻译插件的控制命令。"""
     chat_id = message.chat_id

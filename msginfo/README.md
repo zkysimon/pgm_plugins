@@ -4,6 +4,8 @@
 
 安装：`-apt install msginfo`
 
+查看帮助：`-help msginfo`。
+
 - 回复目标消息发送 `-msginfo`：检查该消息。
 - 直接发送 `-msginfo`：检查命令消息本身。
 

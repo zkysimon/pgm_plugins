@@ -3,6 +3,13 @@ from pagermaid.listener import listener
 from pagermaid.enums import Message
 from pagermaid.services import sqlite
 from pagermaid.utils import logs, alias_command
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = sqlite.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 from telethon.tl.functions.channels import EditBannedRequest, GetParticipantRequest, DeleteParticipantHistoryRequest
 from telethon.tl.types import ChatBannedRights
 from telethon.utils import get_input_channel, get_input_peer, get_peer_id
@@ -617,7 +624,24 @@ async def handle_user_action(client, message: Message, command: str):
 
 # ==================== 命令实现 ====================
 
-@listener(is_plugin=True, outgoing=True, command="aban", description="高级封禁管理插件帮助")
+@listener(
+    is_plugin=True,
+    outgoing=True,
+    command="aban",
+    description=(
+        "管理当前群的成员、跨群封禁和管理群缓存。目标可用 @用户名、数字 ID 或回复消息。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('aban')}`：查看可用操作和目标格式\n"
+        f"`{_HELP_PREFIX}{alias_command('kick')} [用户] [原因]`：踢出当前群，用户可重新加入\n"
+        f"`{_HELP_PREFIX}{alias_command('ban')} [用户] [原因]`：封禁当前群的用户\n"
+        f"`{_HELP_PREFIX}{alias_command('unban')} [用户]`：解除当前群的封禁\n"
+        f"`{_HELP_PREFIX}{alias_command('mute')} [用户] [分钟] [原因]`：在当前群禁言，默认 60 分钟\n"
+        f"`{_HELP_PREFIX}{alias_command('unmute')} [用户]`：解除当前群的禁言\n"
+        f"`{_HELP_PREFIX}{alias_command('sb')} [用户] [原因]`：在管理的群组中批量封禁\n"
+        f"`{_HELP_PREFIX}{alias_command('unsb')} [用户]`：在管理的群组中批量解封\n"
+        f"`{_HELP_PREFIX}{alias_command('refresh')}`：重建管理群缓存\n"
+        f"`{_HELP_PREFIX}{alias_command('cache')}`：查看管理群缓存状态"
+    ),
+)
 async def show_main_help(client, message: Message):
     await smart_edit(message, show_help("main"), 30)
 
@@ -633,12 +657,29 @@ async def _do_refresh_groups(client, message: Message):
         await smart_edit(status, f"❌ 刷新失败：{html.escape(str(e))}")
 
 
-@listener(is_plugin=True, outgoing=True, command="refresh", description="刷新群组缓存")
+@listener(
+    is_plugin=True,
+    outgoing=True,
+    command="refresh",
+    description=(
+        "重新获取自己管理的群组。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('refresh')}`：立即重建管理群缓存"
+    ),
+)
 async def refresh_cache(client, message: Message):
     await _do_refresh_groups(client, message)
 
 
-@listener(is_plugin=True, outgoing=True, command="sb", description="批量封禁用户", parameters="<用户> [原因]")
+@listener(
+    is_plugin=True,
+    outgoing=True,
+    command="sb",
+    description=(
+        "在自己管理的群组中批量封禁同一用户。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('sb')} [用户] [原因]`：指定 @用户名或 ID；回复目标消息时可省略用户"
+    ),
+    parameters="[用户] [原因]",
+)
 async def super_ban(client, message: Message):
     result = await handle_user_action(client, message, "sb")
     if not result:
@@ -705,7 +746,16 @@ async def super_ban(client, message: Message):
         await smart_edit(status, f"❌ sb执行异常：{html.escape(str(e))}")
 
 
-@listener(is_plugin=True, outgoing=True, command="unsb", description="批量解封用户", parameters="<用户>")
+@listener(
+    is_plugin=True,
+    outgoing=True,
+    command="unsb",
+    description=(
+        "在自己管理的群组中批量解除封禁。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('unsb')} [用户]`：指定 @用户名或 ID；回复目标消息时可省略用户"
+    ),
+    parameters="[用户]",
+)
 async def super_unban(client, message: Message):
     result = await handle_user_action(client, message, "unsb")
     if not result:
@@ -760,7 +810,16 @@ async def super_unban(client, message: Message):
         await smart_edit(status, f"❌ unsb执行异常：{html.escape(str(e))}")
 
 
-@listener(is_plugin=True, outgoing=True, command="kick", description="踢出用户", parameters="<用户> [原因]")
+@listener(
+    is_plugin=True,
+    outgoing=True,
+    command="kick",
+    description=(
+        "把用户踢出当前群，仍允许重新加入。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('kick')} [用户] [原因]`：指定 @用户名或 ID；回复目标消息时可省略用户"
+    ),
+    parameters="[用户] [原因]",
+)
 async def kick_user(client, message: Message):
     result = await handle_user_action(client, message, "kick")
     if not result:
@@ -807,7 +866,16 @@ async def kick_user(client, message: Message):
         await smart_edit(status, f"❌ 踢出失败：{html.escape(str(e))}")
 
 
-@listener(is_plugin=True, outgoing=True, command="ban", description="封禁用户", parameters="<用户> [原因]")
+@listener(
+    is_plugin=True,
+    outgoing=True,
+    command="ban",
+    description=(
+        "封禁当前群的用户。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('ban')} [用户] [原因]`：指定 @用户名或 ID；回复目标消息时可省略用户"
+    ),
+    parameters="[用户] [原因]",
+)
 async def ban_user(client, message: Message):
     result = await handle_user_action(client, message, "ban")
     if not result:
@@ -847,7 +915,16 @@ async def ban_user(client, message: Message):
         await smart_edit(status, "❌ 封禁失败，请检查权限或用户是否存在")
 
 
-@listener(is_plugin=True, outgoing=True, command="unban", description="解封用户", parameters="<用户>")
+@listener(
+    is_plugin=True,
+    outgoing=True,
+    command="unban",
+    description=(
+        "解除当前群中指定用户的封禁。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('unban')} [用户]`：指定 @用户名或 ID；回复目标消息时可省略用户"
+    ),
+    parameters="[用户]",
+)
 async def unban_user(client, message: Message):
     result = await handle_user_action(client, message, "unban")
     if not result:
@@ -880,7 +957,16 @@ async def unban_user(client, message: Message):
         await smart_edit(status, "❌ 解封失败，用户可能不在群组或无权限")
 
 
-@listener(is_plugin=True, outgoing=True, command="mute", description="禁言用户", parameters="<用户> [分钟] [原因]")
+@listener(
+    is_plugin=True,
+    outgoing=True,
+    command="mute",
+    description=(
+        "在当前群禁言用户，默认 60 分钟，最长 24 小时。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('mute')} [用户] [分钟] [原因]`：指定 @用户名或 ID；回复目标消息时可省略用户"
+    ),
+    parameters="[用户] [分钟] [原因]",
+)
 async def mute_user(client, message: Message):
     result = await handle_user_action(client, message, "mute")
     if not result:
@@ -925,7 +1011,16 @@ async def mute_user(client, message: Message):
         await smart_edit(status, f"❌ 禁言失败：{html.escape(str(e))}")
 
 
-@listener(is_plugin=True, outgoing=True, command="unmute", description="解除禁言", parameters="<用户>")
+@listener(
+    is_plugin=True,
+    outgoing=True,
+    command="unmute",
+    description=(
+        "解除当前群中指定用户的禁言。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('unmute')} [用户]`：指定 @用户名或 ID；回复目标消息时可省略用户"
+    ),
+    parameters="[用户]",
+)
 async def unmute_user(client, message: Message):
     result = await handle_user_action(client, message, "unmute")
     if not result:
@@ -958,7 +1053,16 @@ async def unmute_user(client, message: Message):
         await smart_edit(status, "❌ 解除禁言失败，请检查权限")
 
 
-@listener(is_plugin=True, outgoing=True, command="cache", description="查看缓存状态")
+@listener(
+    is_plugin=True,
+    outgoing=True,
+    command="cache",
+    description=(
+        "查看管理群缓存。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('cache')}`：显示当前缓存状态\n"
+        f"`{_HELP_PREFIX}{alias_command('refresh')}`：重新获取管理群列表"
+    ),
+)
 async def cache_status(client, message: Message):
     try:
         cached_data = _groups_cache["data"]

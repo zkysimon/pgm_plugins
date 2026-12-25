@@ -2,6 +2,8 @@
 
 安装：`-apt install getdel`
 
+查看帮助：`-help getdel`。
+
 - `-getdel`：统计当前群中 Telegram 标记为已注销的账号，不移出成员。
 - `-getdel clean` 或 `-getdel 清理`：将已注销账号移出本群。
 

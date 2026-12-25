@@ -8,6 +8,14 @@ import random
 from pagermaid.listener import listener
 from pagermaid.utils import alias_command
 from pagermaid.enums import Message
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 
 from telethon import types
 from telethon.errors import FloodWaitError, MessageNotModifiedError
@@ -414,8 +422,12 @@ async def _silent_delete(msg):
 
 @listener(
     command="dme",
-    description="只编辑并删除当前话题（或普通会话）里自己发出的消息，默认 1 条；超过 50 条需明确启用强制选项。",
-    parameters="[数量] [-f|--force]"
+    description=(
+        "编辑后删除自己最近发出的消息，只作用于当前话题或普通会话。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('dme')} [数量]`：删除最近指定数量的消息，默认 1 条\n"
+        f"`{_HELP_PREFIX}{alias_command('dme')} <数量> -f`：超过 50 条时必须加 -f 或 --force 才会执行"
+    ),
+    parameters="[数量] [-f|--force]",
 )
 async def dme(message: Message):
     """快速编辑并删除自己发送的消息"""

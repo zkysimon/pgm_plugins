@@ -2,7 +2,16 @@
 from telethon.tl.types import ChannelParticipantsAdmins
 
 from pagermaid.listener import listener
+from pagermaid.utils import alias_command
 from pagermaid.enums import Message
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 
 
 def _topic_id(message: Message) -> int | None:
@@ -18,7 +27,10 @@ def _topic_id(message: Message) -> int | None:
 
 @listener(
     command="atadmin",
-    description="提醒本群管理员（仅限群组）。",
+    description=(
+        "提醒当前群组的管理员，跳过机器人和已注销账号。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('atadmin')} [留言]`：在当前群或话题提醒管理员，可附上一句话"
+    ),
     groups_only=True,
     parameters="[留言]",
 )

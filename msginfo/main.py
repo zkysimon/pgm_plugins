@@ -5,6 +5,15 @@ import tempfile
 
 from pagermaid.enums import Message
 from pagermaid.listener import listener
+from pagermaid.utils import alias_command
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 
 
 MAX_INLINE_LEN = 3500
@@ -248,7 +257,10 @@ async def _send_report(message: Message, report: str):
     outgoing=True,
     command="msginfo",
     need_admin=True,
-    description="查看 Telegram 消息字段，便于调试。回复消息时查看被回复的消息，否则查看命令消息本身。",
+    description=(
+        "查看 Telegram 消息字段。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('msginfo')}`：回复目标消息查看它的字段；不回复时查看命令消息本身"
+    ),
 )
 async def msginfo(message: Message):
     target = None

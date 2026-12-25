@@ -3,7 +3,16 @@ import html
 from telethon import types, functions
 
 from pagermaid.listener import listener
+from pagermaid.utils import alias_command
 from pagermaid.enums import Message
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 
 
 # --- 辅助函数 ---
@@ -100,7 +109,10 @@ async def get_common_chats_info(client, user) -> str:
 
 @listener(
     command="info",
-    description="查看当前群组或被回复用户的信息。"
+    description=(
+        "查看当前聊天或被回复用户的 Telegram 资料。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('info')}`：直接发送查看当前聊天；回复消息则查看发件人的资料与共同群组"
+    ),
 )
 async def handle_info(message: Message):
     """处理 info 命令"""

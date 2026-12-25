@@ -4,6 +4,8 @@
 
 安装：`-apt install pmcaptcha`
 
+查看帮助：`-help pmcaptcha`。
+
 - `-pmcaptcha status`：查看开关、配置和统计。
 - `-pmcaptcha on` / `-pmcaptcha off`：开关私聊验证。
 - `-pmcaptcha timeout 90`：设置超时秒数，最少 10 秒。

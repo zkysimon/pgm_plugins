@@ -2,6 +2,8 @@
 
 安装：`-apt install music`
 
+查看帮助：`-help music`。
+
 - `-music <歌名>`：搜索，并尝试发送合适的音频。
 - `-music l <歌名>`：只列候选；再用 `-music <序号>` 从本聊天最近一次的列表中选择。
 - `-music diag`：检查代理、yt-dlp、ffmpeg 和搜索。

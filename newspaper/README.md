@@ -2,6 +2,8 @@
 
 安装：`-apt install newspaper`。把当前聊天或话题的消息整理成一张复古报纸图片。
 
+查看帮助：`-help newspaper`。
+
 - `-newspaper today`（或 `-newspaper`）：当前时区今日零点至截稿；`-newspaper yesterday`：昨日。
 - `-newspaper 300`：最近 300 条；`-newspaper 2h`：最近两小时。最多读取 1,000 条，范围最长 7 天。
 - `-newspaper demo`：用虚构素材生成样刊，不调用模型。样刊发到当前聊天，可先在收藏夹试。

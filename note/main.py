@@ -12,6 +12,13 @@ from pagermaid.listener import listener
 from pagermaid.services import sqlite
 from pagermaid.utils import alias_command
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = sqlite.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 
 NOTE_DB_KEY = "note.data"
 CLEAR_CONFIRM_SECONDS = 60
@@ -55,8 +62,15 @@ async def get_reply_text(message: Message) -> str:
 
 @listener(
     command="note",
-    description="保存、删除或读取笔记。",
-    parameters="add &lt;笔记名&gt; &lt;内容&gt; / del &lt;笔记名&gt; / delall / list / &lt;笔记名&gt;"
+    description=(
+        "保存、读取或删除个人笔记。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('note')} list`：列出笔记名\n"
+        f"`{_HELP_PREFIX}{alias_command('note')} &lt;笔记名&gt;`：读取对应笔记\n"
+        f"`{_HELP_PREFIX}{alias_command('note')} add &lt;笔记名&gt; [内容]`：保存笔记；省略内容时须回复一条消息\n"
+        f"`{_HELP_PREFIX}{alias_command('note')} del &lt;笔记名&gt;`：删除指定笔记\n"
+        f"`{_HELP_PREFIX}{alias_command('note')} delall`：清空所有笔记；须本人在同一聊天 1 分钟内按提示确认"
+    ),
+    parameters="[笔记名或子命令] [参数]",
 )
 async def note(message: Message):
     global _pending_clear

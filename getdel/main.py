@@ -5,6 +5,14 @@ import html
 from pagermaid.listener import listener
 from pagermaid.utils import alias_command
 from pagermaid.enums import Message
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 
 # 导入 Telethon 的相关错误类型和底层函数
 from telethon.errors.rpcerrorlist import ChatAdminRequiredError, UserAdminInvalidError, FloodWaitError
@@ -17,7 +25,11 @@ from telethon.tl.types import ChannelParticipantCreator
     groups_only=True,
     need_admin=True,
     parameters="[clean]",
-    description="统计本群已注销账号；加 clean 清理。",
+    description=(
+        "统计或移出本群中已注销的账号。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('getdel')}`：仅统计，不移出任何成员\n"
+        f"`{_HELP_PREFIX}{alias_command('getdel')} clean`：移出已注销的账号；也可用「清理」，需有封禁成员权限"
+    ),
 )
 async def get_del(message: Message):
     """获取并可选清理群组内的已注销账号"""

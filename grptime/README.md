@@ -4,6 +4,8 @@
 
 安装：`-apt install grptime`
 
+查看帮助：`-help grptime`。
+
 - 回复一位成员的消息发送 `-grptime`：查该成员的入群时间。
 - 直接发送 `-grptime`：按月统计，并列出最早入群的 5 位成员。
 - 直接发送 `-grptime 6 10`：按入群时间从早到晚列出第 6～10 位。

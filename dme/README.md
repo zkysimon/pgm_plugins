@@ -2,6 +2,8 @@
 
 安装：`-apt install dme`
 
+查看帮助：`-help dme`。
+
 - `-dme`：处理最近 1 条自己发出的消息。
 - `-dme 5`：处理最近 5 条。
 - `-dme 60 --force`：超过 50 条须明确加 `--force` 或 `-f`。

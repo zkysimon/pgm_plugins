@@ -35,6 +35,13 @@ from pagermaid.listener import listener
 from pagermaid.services import bot, scheduler, sqlite
 from pagermaid.utils import alias_command, logs, pip_install
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = sqlite.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 try:
     import httpx
 except ModuleNotFoundError:
@@ -1333,8 +1340,23 @@ async def _configure(message: Message, args: list[str]):
 
 @listener(
     command="newspaper",
-    description="生成当前聊天或话题的日报，支持按时间或条数选取消息及定时出刊。",
-    parameters="[today/yesterday/数量/2h/demo/help/status/model/title/timezone/schedule]",
+    description=(
+        "用当前聊天或话题的消息生成图文日报；非样刊会向配置的模型服务发送所选内容。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} [范围]`：默认今天；可用 yesterday、条数或时间段，如 300、2h、1d\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} demo`：看虚构样刊，不需要模型密钥\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} status`：查看模型、报头、时区及密钥配置状态\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} schedule &lt;HH:MM&gt; [范围]`：设置当前聊天或话题的每日出刊时间，默认范围为今天\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} schedule status`：查看当前聊天或话题的计划\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} schedule list`：群里只看当前话题，收藏夹可查看全部计划\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} schedule pause`：暂停当前计划\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} schedule resume`：恢复当前计划\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} schedule off`：删除当前计划\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} model [模型名|reset]`：查看、设置或恢复日报模型\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} title [报头|reset]`：查看、设置或恢复报头，最多 12 字\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} timezone [UTC偏移|reset]`：查看、设置或恢复时区，例如 +8、-05:30\n"
+        f"`{_HELP_PREFIX}{alias_command('newspaper')} help`：查看完整说明、范围限制和配置方式"
+    ),
+    parameters="[范围或子命令] [参数]",
     is_plugin=True,
     outgoing=True,
     ignore_edited=True,

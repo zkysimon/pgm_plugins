@@ -6,6 +6,13 @@ from pagermaid.services import sqlite
 from pagermaid.listener import listener
 from pagermaid.utils import pip_install, alias_command
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = sqlite.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 try:
     import httpx
 except ModuleNotFoundError:
@@ -50,7 +57,16 @@ async def edit_html(message: Message, text: str) -> None:
     await message.edit(text, parse_mode="html", link_preview=False)
 
 
-@listener(command="ddg", description="生成 DuckDuckGo 邮箱别名；首次使用需登录。", parameters="[login <用户名> [验证码]]")
+@listener(
+    command="ddg",
+    description=(
+        "创建 DuckDuckGo 邮箱别名，首次使用先登录。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('ddg')}`：生成一个新的邮箱别名\n"
+        f"`{_HELP_PREFIX}{alias_command('ddg')} login <用户名>`：向 Duck 邮箱发送验证码\n"
+        f"`{_HELP_PREFIX}{alias_command('ddg')} login <用户名> <验证码>`：提交验证码，完成登录；请在收藏夹操作"
+    ),
+    parameters="[login <用户名> [验证码]]",
+)
 async def ddg_mail(message: Message):
     args = (message.arguments or "").strip()
 

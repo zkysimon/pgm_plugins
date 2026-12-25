@@ -43,6 +43,13 @@ from pagermaid.listener import listener
 from pagermaid.services import bot, sqlite as db
 from pagermaid.utils import pip_install, alias_command, logs
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = db.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 # --------------------------------------------------------------------- 常量
 
 WORK_DIR = pathlib.Path("data/music")
@@ -951,26 +958,24 @@ async def _send(message: Message, meta: dict) -> None:
         await message.delete()
 
 
-HELP = (
-    "ℹ️ **音乐搜索**\n\n"
-    "`{command} <歌名>`：搜索并发送匹配的音频\n"
-    "`{command} l <歌名>`：仅列出候选\n"
-    "`{command} <序号>`：下载上一次搜索的第 N 个候选\n"
-    "`{command} diag`：链路自检（代理 / yt-dlp / ffmpeg / 真实搜索）\n"
-    "`{command} set proxy [值]`：设置代理，不带值即恢复默认\n"
-    "`{command} cfg`：查看配置\n"
-    "`{command} clean`：清理缓存"
-)
-
-
 def _help_text():
-    return HELP.format(command="-" + alias_command("music"))
+    command = _HELP_PREFIX + alias_command("music")
+    return (
+        "搜索歌曲并发送音频，或从候选列表中选择。\n\n"
+        f"`{command} <歌名>`：搜索并发送匹配的音频\n"
+        f"`{command} l <歌名>`：只列出候选，不发送音频\n"
+        f"`{command} <序号>`：发送上一次搜索中选定的结果\n"
+        f"`{command} diag`：检查代理、下载工具、ffmpeg 和搜索链路\n"
+        f"`{command} set proxy [值]`：设置代理；留空恢复默认\n"
+        f"`{command} cfg`：查看配置和缓存数量\n"
+        f"`{command} clean`：清理缓存"
+    )
 
 
 @listener(
     command="music",
-    description="搜索歌曲并把音频直接发到聊天。\n\n" + _help_text(),
-    parameters="<歌名> | l <歌名> | <序号> | diag | set proxy [值] | cfg | clean",
+    description=html.escape(_help_text(), quote=False),
+    parameters="[歌名或子命令] [参数]",
     diagnostics=False,
 )
 async def music(message: Message, client: AsyncClient):

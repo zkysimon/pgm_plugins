@@ -20,6 +20,13 @@ from pagermaid.listener import listener
 from pagermaid.services import sqlite
 from pagermaid.utils import alias_command
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = sqlite.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 MESSAGE_LIMIT = 4000
 # 给一条外层折叠引用留出一个实体，其余用于逐行复制。
 MAX_CODE_LINES = 99
@@ -256,8 +263,14 @@ async def _remove_delete_prompt(message, change):
 
 @listener(
     command="pgmdb",
-    description="列键名、查看、修改和删除 PagerMaid 的 SQLite 配置。",
-    parameters="[list/show/edit/del]",
+    description=(
+        "查看或管理 PagerMaid 的 SQLite 键值，仅本人可操作。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('pgmdb')} list [键名前缀]`：在任意聊天列出匹配键名，结果只发收藏夹\n"
+        f"`{_HELP_PREFIX}{alias_command('pgmdb')} show &lt;键名&gt;`：仅在收藏夹查看单项；敏感键值隐藏\n"
+        f"`{_HELP_PREFIX}{alias_command('pgmdb')} edit &lt;键名&gt; &lt;JSON&gt;`：仅在收藏夹修改；新值类型须不变，并按提示确认\n"
+        f"`{_HELP_PREFIX}{alias_command('pgmdb')} del &lt;键名&gt;`：可在任意聊天发起；须在同一聊天 1 分钟内确认"
+    ),
+    parameters="[list|show|edit|del] [参数]",
     is_plugin=True,
     outgoing=True,
     ignore_edited=True,

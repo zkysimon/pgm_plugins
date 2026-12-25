@@ -4,6 +4,8 @@
 
 安装：`-apt install speedtest`。命令名仍是 `-st`。
 
+查看帮助：`-help st`。
+
 如果装过旧包 `speedtest_cn`，先执行 `-apt remove speedtest_cn`，再安装新版，避免两份插件同时注册 `-st`。本仓库有与官方源同名的包；可用 `-apt show speedtest` 确认维护者为 `zkysimon`。
 
 - `-st`：自动选择服务器并测速。

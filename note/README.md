@@ -2,6 +2,8 @@
 
 安装：`-apt install note`
 
+查看帮助：`-help note`。
+
 - `-note add 示例 修理门把手`：保存笔记，同名会覆盖。
 - 回复文字发送 `-note add 示例`：保存回复内容并保留格式。
 - `-note list`：列出笔记名。

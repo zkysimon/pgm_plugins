@@ -4,6 +4,8 @@
 
 安装：`-apt install bin`
 
+查看帮助：`-help bin`。
+
 - `-bin <BIN>`：输入 4～8 位数字，不用回复消息，例如 `-bin 411111`。
 
 插件会将前缀发给 Binlist，参考汇率来自 ExchangeRate-API。只输入卡号前缀，不要发送完整卡号、有效期或安全码。

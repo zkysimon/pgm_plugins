@@ -13,6 +13,13 @@ from pagermaid.listener import listener
 from pagermaid.services import sqlite as db
 from pagermaid.utils import alias_command, logs, pip_install
 
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = db.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
+
 # Dependencies
 for module, package in {
     "httpx": "httpx",
@@ -2408,44 +2415,32 @@ async def _handle_image(message: Message, args: str):
 
 @listener(
     command="openai",
-    description=f"""
-OpenAI 兼容 API 插件。支持聊天、视觉识图、生图、上下文和提示词管理。
-
-核心功能：
-`-{alias_command('openai')} [问题]`：与模型聊天，默认携带被回复消息及其上游回复链；已添加的 MCP 工具会按需调用。
-`-{alias_command('openai')} [提示词]`：随图片发送，识别或分析该图片。
-`-{alias_command('openai')} [提示词]`：回复消息时读取原消息和上游回复链，再结合补充要求提问。
-`-{alias_command('openai')} image [提示词]`：走图像接口生图（`/images/generations`，有参考图则 `/images/edits`）。支持引用回复链文本/图片作为参考。
-
-设置：
-`-{alias_command('openai')} settings`：显示当前配置。
-`-{alias_command('openai')} set_api_key &lt;密钥&gt;`：设置 API 密钥。
-`-{alias_command('openai')} set_base_url [URL]`：设置 OpenAI 兼容接口地址。留空则恢复默认。
-`-{alias_command('openai')} max_tokens &lt;数量&gt;`：设置最大输出 token 数（默认 1024，硬上限 1024）。
-`-{alias_command('openai')} rich_msg [on|off]`：开关 Telegram 富文本（Markdown + details 折叠块，需大会员；失败自动回退）。
-`-{alias_command('openai')} mcp list`：查看已添加的 MCP 服务。
-`-{alias_command('openai')} mcp add &lt;名称&gt; &lt;URL&gt;`：添加 MCP 服务。
-`-{alias_command('openai')} mcp del &lt;名称&gt;`：删除 MCP 服务。
-`-{alias_command('openai')} mcp on|off &lt;名称&gt;`：启用/禁用 MCP 服务。
-`-{alias_command('openai')} mcp tools [名称]`：查看服务提供的工具。
-`-{alias_command('openai')} mcp refresh`：刷新工具缓存。
-`-{alias_command('openai')} model set &lt;模型名&gt;`：设置聊天模型（兼容旧写法）。
-`-{alias_command('openai')} model set chat &lt;模型名&gt;`：设置聊天模型。
-`-{alias_command('openai')} model set image &lt;模型名&gt;`：设置生图模型。
-`-{alias_command('openai')} model list`：获取可用模型列表（前提是服务端支持）。
-
-提示词管理：
-`-{alias_command('openai')} prompt list`：列出提示词。
-`-{alias_command('openai')} prompt add &lt;名称&gt; &lt;提示词&gt;`：保存提示词。
-`-{alias_command('openai')} prompt add &lt;名称&gt;`：回复 Markdown/TXT 文件时导入提示词。
-`-{alias_command('openai')} prompt del &lt;名称&gt;`：删除提示词。
-`-{alias_command('openai')} prompt set &lt;名称&gt;`：选择当前聊天使用的提示词。
-
-上下文管理：
-`-{alias_command('openai')} context [on|off]`：开关上下文（每个聊天的历史独立保存）
-`-{alias_command('openai')} context clear`：清除当前聊天的历史
-`-{alias_command('openai')} context show`：查看当前聊天的历史
-""",
+    description=(
+        "通过 OpenAI 兼容接口聊天、识图、生图，管理模型、工具和上下文。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} [问题]`：发送文字提问；随图或回复消息可结合图片和回复链提问\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} image [提示词]`：生成图片，支持随图或回复参考图\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} settings`：查看配置\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} set_api_key &lt;密钥&gt;`：设置模型服务密钥\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} set_base_url [URL]`：设置接口地址，留空恢复默认\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} max_tokens &lt;数量&gt;`：设置最大输出 token 数，范围 1～1024\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} rich_msg [on|off]`：查看或开关 Telegram 大会员富文本，失败时回退\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} model list`：列出服务端提供的模型\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} model set [chat|image] &lt;模型名&gt;`：设置聊天或生图模型，省略类型时设置聊天模型\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} mcp list`：列出已添加的 MCP 服务\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} mcp add &lt;名称&gt; &lt;URL&gt;`：添加服务\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} mcp del &lt;名称&gt;`：删除服务\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} mcp on &lt;名称&gt;`：启用服务\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} mcp off &lt;名称&gt;`：停用服务\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} mcp tools [名称]`：查看可用工具\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} mcp refresh`：刷新工具缓存\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} prompt list`：列出提示词\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} prompt add &lt;名称&gt; [提示词]`：保存提示词；省略提示词时须回复 Markdown 或 TXT 文件\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} prompt del &lt;名称&gt;`：删除提示词\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} prompt set &lt;名称&gt;`：选用已保存的提示词\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} context &lt;on|off&gt;`：开关上下文，历史按聊天和话题分开保存\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} context show`：查看当前聊天或话题的历史\n"
+        f"`{_HELP_PREFIX}{alias_command('openai')} context clear`：清除当前聊天或话题的历史"
+    ),
     parameters="[问题或子命令] [参数]",
 )
 async def openai_plugin(message: Message):

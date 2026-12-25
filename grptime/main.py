@@ -4,7 +4,16 @@ import html
 from collections import defaultdict
 
 from pagermaid.listener import listener
+from pagermaid.utils import alias_command
 from pagermaid.enums import Message
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 
 from telethon.tl.functions.channels import GetParticipantRequest
 from telethon.tl.types import ChannelParticipantAdmin, ChannelParticipantCreator
@@ -31,9 +40,15 @@ def _is_real_reply(message: Message) -> bool:
     return True
 
 
-@listener(command="grptime",
-          description="查询群成员入群时间。回复某位成员可查单人；否则按排名统计（默认前 5 名）。",
-          parameters="[起始排名] [结束排名]")
+@listener(
+    command="grptime",
+    description=(
+        "查看当前群组的成员入群时间。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('grptime')}`：回复成员的消息可查其入群时间；不回复则查看最早的 5 名\n"
+        f"`{_HELP_PREFIX}{alias_command('grptime')} <起始排名> <结束排名>`：按入群先后查看指定范围的成员"
+    ),
+    parameters="[起始排名] [结束排名]",
+)
 async def join_time(message: Message):
     """查询用户入群时间。"""
     if message.is_private:

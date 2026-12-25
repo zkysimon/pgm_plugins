@@ -16,6 +16,14 @@ import threading
 from pagermaid.enums import Message
 from pagermaid.listener import listener
 from pagermaid.utils import alias_command, logs, package_install_command, pip_install
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 
 _MAX_IMAGE_BYTES = 16 * 1024**2
 _MAX_IMAGE_PIXELS = 16_000_000
@@ -223,7 +231,11 @@ async def _send_qr(message: Message, target: Message, text: str) -> None:
 
 @listener(
     command="qr",
-    description="将文字转成二维码，或识别回复的图片与静态贴纸中的二维码。",
+    description=(
+        "生成二维码图片，也能从静态图片中识别二维码或条码。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('qr')} <文字>`：将输入的内容生成二维码\n"
+        f"`{_HELP_PREFIX}{alias_command('qr')}`：回复图片或静态贴纸可识别其内容；回复文字则把文字生成二维码"
+    ),
     parameters="[文字]",
 )
 async def qr_code_manager(message: Message):

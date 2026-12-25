@@ -6,9 +6,24 @@ import aiohttp
 from pagermaid.enums import Message
 from pagermaid.listener import listener
 from pagermaid.utils import alias_command, pip_install
+from pagermaid.services import sqlite as _help_store
+
+# Modify 默认使用 -；RustMaid 的帮助示例使用第一个配置前缀。
+_help_prefixes = _help_store.get("pagermaid.command_prefixes", ())
+_HELP_PREFIX = (
+    _help_prefixes[0] if isinstance(_help_prefixes, (list, tuple)) and _help_prefixes
+    and isinstance(_help_prefixes[0], str) and _help_prefixes[0] else "-"
+)
 
 
-@listener(command="bin", description="查询银行卡 BIN 的公开发行信息。", parameters="&lt;BIN&gt;")
+@listener(
+    command="bin",
+    description=(
+        "查询银行卡号前几位对应的发卡机构信息，不要输入完整卡号。\n\n"
+        f"`{_HELP_PREFIX}{alias_command('bin')} <前缀>`：输入 4 到 8 位数字，查询发卡机构、国家和卡种"
+    ),
+    parameters="<前缀>",
+)
 async def card_bin_lookup(message: Message):
     """查询信用卡 BIN 信息"""
     # 1. 参数校验

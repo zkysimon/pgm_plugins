@@ -20,6 +20,10 @@ git_source: "https://raw.githubusercontent.com/zkysimon/pgm_plugins/main/"
 
 ## 插件文档
 
+安装用包名，帮助用命令名。例如，安装 `pgm_openai` 后发 `-help openai`；如果命令别名是 `ai`，就发 `-help ai`。另外三个包的入口是 `-help q`（quote）、`-help st`（speedtest）和 `-help s`（sticker）。
+
+`antisticker`、`autocaption` 通过消息事件自动工作，没有可供 `-help` 查询的命令。
+
 - 群管理：[aban](aban/README.md)、[atadmin](atadmin/README.md)、[getdel](getdel/README.md)、[grptime](grptime/README.md)、[pmcaptcha](pmcaptcha/README.md)
 - 聊天工具：[antisticker](antisticker/README.md)、[dd](dd/README.md)、[dme](dme/README.md)、[fy](fy/README.md)、[lottery](lottery/README.md)
 - 媒体工具：[autocaption](autocaption/README.md)、[emoji_kitchen](emoji_kitchen/README.md)、[mitts](mitts/README.md)、[mtts](mtts/README.md)、[music](music/README.md)、[newspaper](newspaper/README.md)、[quote](quote/README.md)、[sticker](sticker/README.md)
