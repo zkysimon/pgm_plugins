@@ -41,9 +41,6 @@ class HelpTests(unittest.TestCase):
         sources = sorted(ROOT.glob("*/main.py"))
         registry = {}
         for path in sources:
-            if path.parent.name == "emoji_kitchen":
-                # 暂保留旧版；本次其帮助格式未更新。
-                continue
             names = [name for name, _ in help_rows(path, {}, None)]
             registry[path] = names
             self.assertEqual(not names, path.parent.name in EVENT_ONLY, path)

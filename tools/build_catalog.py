@@ -18,7 +18,7 @@ PLUGINS = {
     "dd": (1.05, "chat", "删除指定区间内自己发送的消息"),
     "ddg": (1.03, "utility", "DuckDuckGo 邮箱别名工具"),
     "dme": (1.05, "chat", "快速删除自己发送的消息"),
-    "emoji_kitchen": (1.02, "media", "将两个 Emoji 融合成贴纸"),
+    "emoji_kitchen": (1.03, "media", "将两个 Emoji 融合成贴纸"),
     "fy": (1.05, "chat", "基于 OpenAI 兼容接口的自动翻译"),
     "getdel": (1.04, "admin", "统计群内已注销账号"),
     "grptime": (1.02, "admin", "查询群成员的入群时间"),

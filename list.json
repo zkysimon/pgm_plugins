@@ -82,10 +82,10 @@
     },
     {
       "name": "emoji_kitchen",
-      "version": 1.02,
+      "version": 1.03,
       "section": "media",
       "maintainer": "zkysimon",
-      "size": "4.276 kb",
+      "size": "6.112 kb",
       "supported": true,
       "des": "将两个 Emoji 融合成贴纸",
       "des_short": "将两个 Emoji 融合成贴纸"
