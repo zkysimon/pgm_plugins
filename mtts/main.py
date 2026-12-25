@@ -10,8 +10,7 @@
     -mtts setvolume <+n% / -n%>     设置音量，例如 -20%
     -mtts reset                     恢复默认设置
 
-依赖：edge-tts（首次使用自动安装）；ffmpeg/ffprobe（PagerMaid 官方镜像自带；
-缺失时降级为音频文件发送，而不是语音气泡）。
+依赖：edge-tts；缺少系统 FFmpeg 时按需准备转码工具，无需 ffprobe。
 """
 
 from __future__ import annotations
@@ -26,6 +25,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+from pathlib import Path
 
 from telethon.errors import FloodWaitError
 
@@ -271,39 +273,61 @@ def build_list_text(voices: list, keyword: str) -> str:
 # --------------------------------------------------------------------- 音频
 
 
-def _mp3_to_ogg(src: str, dst: str) -> bool:
-    """转成 Telegram 语音气泡要求的单声道 OGG/Opus。"""
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        return False
+_ffmpeg_lock = threading.Lock()
+_ffmpeg_retry_after = 0.0
+
+
+def _music_ffmpeg() -> str | None:
+    """music 将已校验的二进制按 wheel 平台标签缓存；两插件仍可独立安装。"""
+    directory = Path("data/music-tools/ffmpeg/0.8.2")
+    if directory.is_dir():
+        try:
+            from packaging.tags import sys_tags
+        except ImportError:
+            return None
+        name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+        for tag in dict.fromkeys(t.platform for t in sys_tags()):
+            candidate = directory / tag / name
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                return str(candidate.resolve())
+    return None
+
+
+def _resolve_ffmpeg() -> str | None:
+    global _ffmpeg_retry_after
+    if system := shutil.which("ffmpeg"):
+        return system
+    with _ffmpeg_lock:
+        if cached := _music_ffmpeg():
+            return cached
+        if time.monotonic() < _ffmpeg_retry_after:
+            return None
+        try:
+            from pagermaid.utils import pip_install
+            if pip_install("imageio-ffmpeg", alias="imageio_ffmpeg"):
+                from imageio_ffmpeg import get_ffmpeg_exe
+                binary = shutil.which(get_ffmpeg_exe())
+                if binary:
+                    return binary
+        except Exception:
+            logger.warning("无法准备 FFmpeg", exc_info=True)
+        # 网络或平台不支持时允许稍后重试，避免连续请求反复装包。
+        _ffmpeg_retry_after = time.monotonic() + 60
+        return None
+
+
+def _mp3_to_ogg(ffmpeg: str, src: str, dst: str) -> int:
+    """使用一次转码的进度取得时长，wheel 没有 ffprobe 也能发送语音。"""
     cmd = [
-        ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-        "-i", src, "-vn", "-ac", "1", "-ar", "48000",
-        "-c:a", "libopus", "-b:a", "48k", "-application", "voip",
-        dst,
+        ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+        "-progress", "pipe:1", "-nostats", "-i", src, "-vn", "-ac", "1",
+        "-ar", "48000", "-c:a", "libopus", "-b:a", "48k", "-application", "voip", dst,
     ]
-    try:
-        subprocess.run(cmd, check=True, timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    except Exception as exc:
-        logger.error("ffmpeg 转码失败：%s", exc)
-        return False
-    return os.path.isfile(dst) and os.path.getsize(dst) > 0
-
-
-def _duration_seconds(path: str) -> int:
-    """用 ffprobe 取时长，供语音气泡的 duration 使用（PagerMaid 环境无 hachoir）。"""
-    ffprobe = shutil.which("ffprobe")
-    if not ffprobe:
-        return 0
-    try:
-        out = subprocess.run(
-            [ffprobe, "-v", "error", "-show_entries", "format=duration",
-             "-of", "default=nw=1:nk=1", path],
-            check=True, timeout=30, capture_output=True, text=True,
-        ).stdout.strip()
-        return max(0, int(float(out)))
-    except Exception:
-        return 0
+    out = subprocess.run(cmd, check=True, timeout=120, capture_output=True).stdout
+    if not os.path.isfile(dst) or os.path.getsize(dst) == 0:
+        raise OSError("FFmpeg 未生成音频")
+    times = re.findall(rb"(?m)^out_time_us=(\d+)\s*$", out)
+    return max(1, round(int(times[-1]) / 1_000_000)) if times else 0
 
 
 async def _synthesize(module, text: str, config: dict, mp3_path: str) -> None:
@@ -455,18 +479,26 @@ async def _handle(msg: Message) -> None:
                 parse_mode="html")
 
         # MP3 不能作为语音气泡（Telegram 要求单声道 OGG/Opus），按需转码
-        use_voice = await asyncio.to_thread(_mp3_to_ogg, mp3_path, ogg_path)
-        send_path = ogg_path if use_voice else mp3_path
-        caption = None if use_voice else "⚠️ 未检测到 ffmpeg，已作为音频文件发送"
+        binary = await asyncio.to_thread(_resolve_ffmpeg)
+        caption, send_path, duration = None, mp3_path, 0
+        if not binary:
+            caption = "⚠️ FFmpeg 不可用，已发送 MP3 音频文件。"
+        else:
+            try:
+                duration = await asyncio.to_thread(_mp3_to_ogg, binary, mp3_path, ogg_path)
+                send_path = ogg_path
+            except (OSError, subprocess.SubprocessError) as exc:
+                logger.warning("FFmpeg 转码失败：%s", exc)
+                caption = "⚠️ FFmpeg 转码失败，已发送 MP3 音频文件。"
 
-        if await _send_voice(msg, send_path, caption, replied_msg):
+        if await _send_voice(msg, send_path, caption, replied_msg, duration):
             with contextlib.suppress(Exception):
                 await msg.delete()
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-async def _send_voice(msg: Message, path: str, caption, replied_msg) -> bool:
+async def _send_voice(msg: Message, path: str, caption, replied_msg, duration: int) -> bool:
     """发送语音气泡；FloodWait 时等待后重试一次。成功返回 True。"""
     reply_to = replied_msg.id if replied_msg else _topic_id(msg)
     kwargs = {"voice_note": True, "reply_to": reply_to}
@@ -474,7 +506,6 @@ async def _send_voice(msg: Message, path: str, caption, replied_msg) -> bool:
         kwargs["caption"] = caption
     if path.endswith(".ogg"):
         kwargs["mime_type"] = "audio/ogg"
-        duration = await asyncio.to_thread(_duration_seconds, path)
         if DocumentAttributeAudio is not None:
             kwargs["attributes"] = [DocumentAttributeAudio(duration=duration, voice=True)]
     else:

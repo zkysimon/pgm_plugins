@@ -162,10 +162,10 @@
     },
     {
       "name": "mtts",
-      "version": 1.04,
+      "version": 1.05,
       "section": "media",
       "maintainer": "zkysimon",
-      "size": "20.781 kb",
+      "size": "22.127 kb",
       "supported": true,
       "des": "微软 Edge 文本转语音",
       "des_short": "微软 Edge 文本转语音"

@@ -26,7 +26,7 @@ PLUGINS = {
     "lottery": (1.03, "chat", "发起群内抽奖"),
     "mitts": (1.04, "media", "小米 MiMo 文本转语音"),
     "msginfo": (1.02, "utility", "查看消息字段用于调试"),
-    "mtts": (1.04, "media", "微软 Edge 文本转语音"),
+    "mtts": (1.05, "media", "微软 Edge 文本转语音"),
     "music": (1.05, "media", "音乐搜索工具"),
     "newspaper": (1.08, "media", "生成群聊复古报纸"),
     "note": (1.03, "utility", "保存、删除和读取笔记"),
