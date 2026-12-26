@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-EVENT_ONLY = {"antisticker", "autocaption"}
+EVENT_ONLY = {"antisticker", "auto_del_cmd_execute", "autocaption"}
 
 
 def help_rows(source, aliases, prefix, language="zh-cn"):

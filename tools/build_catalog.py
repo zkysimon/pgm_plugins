@@ -11,10 +11,13 @@ MAINTAINER = "zkysimon"
 # version deliberately; for example, 1.01 -> 1.02, not 1.9 -> 1.10.
 PLUGINS = {
     "aban": (1.04, "admin", "跨群封禁、解封与禁言管理"),
+    "addy": (1.0, "utility", "管理 addy.io 邮箱别名"),
     "antisticker": (1.01, "chat", "按规则处理贴纸回复"),
     "atadmin": (1.02, "admin", "在群里一键提醒管理员"),
+    "auto_del_cmd_execute": (1.0, "chat", "自动删除自己发出的斜杠消息"),
     "autocaption": (1.0, "media", "为转发媒体补充说明"),
     "bin": (1.02, "utility", "查询银行卡 BIN 的公开发行信息"),
+    "dc": (1.0, "utility", "查询 Telegram 头像所在的数据中心"),
     "dd": (1.05, "chat", "删除指定区间内自己发送的消息"),
     "ddg": (1.03, "utility", "DuckDuckGo 邮箱别名工具"),
     "dme": (1.05, "chat", "快速删除自己发送的消息"),
@@ -36,6 +39,8 @@ PLUGINS = {
     "qr": (1.04, "utility", "生成或解码二维码"),
     "quote": (1.04, "media", "把对话渲染成贴纸"),
     "rate": (1.03, "utility", "查询汇率"),
+    "relay": (1.0, "utility", "管理 Firefox Relay 邮箱别名"),
+    "send_cron": (1.0, "chat", "按 Cron 计划定时发送消息"),
     "speedtest": (1.06, "utility", "使用 Speedtest CLI 测速"),
     "sticker": (1.04, "media", "贴纸包与贴纸转换工具"),
 }

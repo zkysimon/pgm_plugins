@@ -11,6 +11,16 @@
       "des_short": "跨群封禁、解封与禁言管理"
     },
     {
+      "name": "addy",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "5.488 kb",
+      "supported": true,
+      "des": "管理 addy.io 邮箱别名",
+      "des_short": "管理 addy.io 邮箱别名"
+    },
+    {
       "name": "antisticker",
       "version": 1.01,
       "section": "chat",
@@ -31,6 +41,16 @@
       "des_short": "在群里一键提醒管理员"
     },
     {
+      "name": "auto_del_cmd_execute",
+      "version": 1.0,
+      "section": "chat",
+      "maintainer": "zkysimon",
+      "size": "0.597 kb",
+      "supported": true,
+      "des": "自动删除自己发出的斜杠消息",
+      "des_short": "自动删除自己发出的斜杠消息"
+    },
+    {
       "name": "autocaption",
       "version": 1.0,
       "section": "media",
@@ -49,6 +69,16 @@
       "supported": true,
       "des": "查询银行卡 BIN 的公开发行信息",
       "des_short": "查询银行卡 BIN 的公开发行信息"
+    },
+    {
+      "name": "dc",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "3.07 kb",
+      "supported": true,
+      "des": "查询 Telegram 头像所在的数据中心",
+      "des_short": "查询 Telegram 头像所在的数据中心"
     },
     {
       "name": "dd",
@@ -259,6 +289,26 @@
       "supported": true,
       "des": "查询汇率",
       "des_short": "查询汇率"
+    },
+    {
+      "name": "relay",
+      "version": 1.0,
+      "section": "utility",
+      "maintainer": "zkysimon",
+      "size": "5.38 kb",
+      "supported": true,
+      "des": "管理 Firefox Relay 邮箱别名",
+      "des_short": "管理 Firefox Relay 邮箱别名"
+    },
+    {
+      "name": "send_cron",
+      "version": 1.0,
+      "section": "chat",
+      "maintainer": "zkysimon",
+      "size": "8.8 kb",
+      "supported": true,
+      "des": "按 Cron 计划定时发送消息",
+      "des_short": "按 Cron 计划定时发送消息"
     },
     {
       "name": "speedtest",
