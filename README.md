@@ -1,28 +1,29 @@
-# PagerMaid-Modify 插件源
+# RustMaid 插件源
 
-适用于 [PagerMaid-Modify](https://github.com/TeamPGM/PagerMaid-Modify)，不适用于 PagerMaid-Pyro。
+[手动挑选插件](#插件目录)，或在 [RustMaid](https://github.com/zkysimon/RustMaid) 中按包名安装。本仓库的 Python 插件使用 PagerMaid-Modify（Telethon）接口，通过 RustMaid 的兼容层运行；也可用于原版 PagerMaid-Modify。
 
-## 安装
+## 安装与更新
 
-添加为备用源（默认源仍优先）：
+在 Telegram 收藏夹发送以下命令，添加本仓库为备用源：
 
 ```text
--apt_source add https://raw.githubusercontent.com/zkysimon/pgm_plugins/main/
+-apt_source add https://raw.githubusercontent.com/zkysimon/rustmaid-plugins/main/
 ```
 
-要让本仓库的同名插件优先，在 `data/config.yml` 设置以下值后重启。若设置了 `PGM_GIT_SOURCE`，请改环境变量，它会覆盖 YAML。
+以笔记插件为例：
 
-```yaml
-git_source: "https://raw.githubusercontent.com/zkysimon/pgm_plugins/main/"
-```
+| 操作 | 命令 |
+| --- | --- |
+| 查看版本和来源 | `-apt show note` |
+| 安装 | `-apt install note` |
+| 查看帮助 | `-help note` |
+| 更新 | `-apt update note` |
 
-安装示例：`-apt install note`。切换源不会自动替换已安装的插件。
+如需让**新安装**的同名插件优先使用本仓库，将 `data/config.yml` 中的 `git_source` 设为上方的源地址，重启后生效。若以前从 `pgm_plugins` 安装过插件，请保留旧源：RustMaid 按原安装来源更新，添加新地址不会迁移已安装插件。
 
-## 插件文档
+## 插件目录
 
-安装用包名，帮助用命令名。例如，安装 `pgm_openai` 后发 `-help openai`；如果命令别名是 `ai`，就发 `-help ai`。另外三个包的入口是 `-help q`（quote）、`-help st`（speedtest）和 `-help s`（sticker）。
-
-`antisticker`、`autocaption`、`auto_del_cmd_execute` 通过消息事件自动工作，没有可供 `-help` 查询的命令。
+安装用包名，帮助用命令名。例如，安装 `pgm_openai` 后用 `-help openai`；如果命令别名是 `ai`，就用 `-help ai`。`antisticker`、`autocaption` 和 `auto_del_cmd_execute` 自动监听消息，没有独立命令。
 
 - 群管理：[aban](aban/README.md)、[atadmin](atadmin/README.md)、[getdel](getdel/README.md)、[grptime](grptime/README.md)、[pmcaptcha](pmcaptcha/README.md)
 - 聊天工具：[antisticker](antisticker/README.md)、[auto_del_cmd_execute](auto_del_cmd_execute/README.md)、[dd](dd/README.md)、[dme](dme/README.md)、[fy](fy/README.md)、[lottery](lottery/README.md)、[send_cron](send_cron/README.md)
@@ -31,11 +32,4 @@ git_source: "https://raw.githubusercontent.com/zkysimon/pgm_plugins/main/"
 
 ## 维护
 
-每个插件的源码位于 `<插件名>/main.py`。`list.json` 由脚本生成；修改插件代码时，只递增对应插件的版本。手动用 Telegram 附件安装时，把下载的 `main.py` 重命名为 `<插件名>.py`，再回复附件发送 `-apt install`。
-
-```sh
-python3 tools/build_catalog.py
-python3 tools/build_catalog.py --check
-```
-
-开发约定见 [AGENTS.md](AGENTS.md)。
+插件入口是 `<包名>/main.py`；用法写在同目录的 README 中。[插件索引](list.json) 由 `python3 tools/build_catalog.py` 生成，可用 `python3 tools/build_catalog.py --check` 校验。开发约定见 [AGENTS.md](AGENTS.md)。
