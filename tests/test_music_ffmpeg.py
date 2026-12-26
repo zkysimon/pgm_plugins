@@ -96,6 +96,56 @@ class FFmpegTests(IsolatedAsyncioTestCase):
                 p._ensure_ffmpeg()
         p.httpx.Client.assert_not_called()
 
+    def test_media_client_reuses_only_ytdlp_default_user_agent(self):
+        p = self.plugin
+        defaults = {"User-Agent": "FixtureClient/7", "X-Fixture-Header": "not-copied"}
+        ytdlp = SimpleNamespace(utils=SimpleNamespace(std_headers=defaults))
+        with patch.object(p, "_ensure_ytdlp", return_value=ytdlp):
+            p._http_client(None)
+        self.assertEqual(
+            p.httpx.Client.call_args.kwargs["headers"], {"User-Agent": "FixtureClient/7"},
+        )
+        self.assertEqual(defaults["X-Fixture-Header"], "not-copied")
+
+    def test_range_requests_reuse_ua_with_offline_http_transport(self):
+        try:
+            import httpx
+        except ImportError:
+            self.skipTest("optional httpx is required for MockTransport")
+        p = self.plugin
+        fixture = b"local test fixture"
+        headers = []
+        defaults = {"User-Agent": "FixtureClient/8", "X-Fixture-Header": "not-copied"}
+        ytdlp = SimpleNamespace(utils=SimpleNamespace(std_headers=defaults))
+
+        def serve(request):
+            headers.append(request.headers)
+            start, end = map(int, request.headers["Range"].split("=")[1].split("-"))
+            body = fixture[start:end + 1]
+            return httpx.Response(
+                206, content=body,
+                headers={"Content-Range": f"bytes {start}-{end}/{len(fixture)}"},
+            )
+
+        def client(**kwargs):
+            return httpx.Client(**kwargs, transport=httpx.MockTransport(serve))
+
+        with (
+            patch.object(p, "_ensure_ytdlp", return_value=ytdlp),
+            patch.object(p, "httpx", SimpleNamespace(Timeout=httpx.Timeout, Client=client)),
+        ):
+            with p._http_client(None) as http:
+                self.assertEqual(p._media_size(http, "https://fixture.invalid/data"), len(fixture))
+                self.assertEqual(
+                    p._get_range(http, "https://fixture.invalid/data", 1, 4), fixture[1:5],
+                )
+        self.assertEqual(len(headers), 2)
+        for received in headers:
+            self.assertEqual(received["User-Agent"], "FixtureClient/8")
+            self.assertNotIn("X-Fixture-Header", received)
+            self.assertNotIn("Cookie", received)
+            self.assertNotIn("Authorization", received)
+
     def test_windows_selects_interpreter_architecture_not_host_cpu(self):
         p = self.plugin
         with (

@@ -202,10 +202,10 @@
     },
     {
       "name": "music",
-      "version": 1.05,
+      "version": 1.06,
       "section": "media",
       "maintainer": "zkysimon",
-      "size": "40.568 kb",
+      "size": "40.715 kb",
       "supported": true,
       "des": "音乐搜索工具",
       "des_short": "音乐搜索工具"

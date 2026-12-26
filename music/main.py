@@ -524,10 +524,12 @@ def _yt_resolve(url: str, proxy: Optional[str]) -> dict:
 
 
 def _http_client(proxy: Optional[str]) -> httpx.Client:
+    # 与同进程 yt-dlp 的公开默认 UA 一致；不复制其他请求头。
+    yt_dlp = _ensure_ytdlp()
     kwargs: dict[str, Any] = {
         "timeout": httpx.Timeout(20.0, read=90.0),
         "follow_redirects": True,
-        "headers": {"User-Agent": UA},
+        "headers": {"User-Agent": yt_dlp.utils.std_headers["User-Agent"]},
     }
     if proxy:
         kwargs["proxy"] = proxy
