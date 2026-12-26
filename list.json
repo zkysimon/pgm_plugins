@@ -201,16 +201,6 @@
       "des_short": "微软 Edge 文本转语音"
     },
     {
-      "name": "music",
-      "version": 1.06,
-      "section": "media",
-      "maintainer": "zkysimon",
-      "size": "40.715 kb",
-      "supported": true,
-      "des": "音乐搜索工具",
-      "des_short": "音乐搜索工具"
-    },
-    {
       "name": "newspaper",
       "version": 1.08,
       "section": "media",

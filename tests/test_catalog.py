@@ -36,11 +36,11 @@ class CatalogTests(unittest.TestCase):
     def test_rustmaid_source_list_and_update_through_cli(self):
         rows = read_catalog()
         initial = deepcopy(rows)
-        music = next(row for row in initial if row["name"] == "music")
-        music["version"] = 1.0
+        qr = next(row for row in initial if row["name"] == "qr")
+        qr["version"] = 1.0
         duplicate = [dict(row, **{"des-short": row["des_short"]}) for row in rows]
-        old_source = b"# prior local Music plugin\n"
-        new_source = (ROOT / "music" / "main.py").read_bytes()
+        old_source = b"# prior local QR plugin\n"
+        new_source = (ROOT / "qr" / "main.py").read_bytes()
         mode = "initial"
 
         class Feed(BaseHTTPRequestHandler):
@@ -48,7 +48,7 @@ class CatalogTests(unittest.TestCase):
                 pass
 
             def do_GET(self):
-                if self.path == "/custom/music/main.py":
+                if self.path == "/custom/qr/main.py":
                     contents = old_source if mode == "initial" else new_source
                 else:
                     catalog = {
@@ -103,15 +103,15 @@ class CatalogTests(unittest.TestCase):
                 {row["name"] for row in rows},
                 {row["name"] for row in listing if row["source"] == f"{base}/custom/"},
             )
-            apt("install", "modify:music")
-            saved = root / "plugins" / "music.py"
+            apt("install", "modify:qr")
+            saved = root / "plugins" / "qr.py"
             self.assertEqual(saved.read_bytes(), old_source)
 
             mode = "duplicate"
-            self.assertIn("original source unavailable", apt("update", "music", success=False).stderr)
+            self.assertIn("original source unavailable", apt("update", "qr", success=False).stderr)
             self.assertEqual(saved.read_bytes(), old_source)
 
             mode = "fixed"
-            self.assertIn("Updated music", apt("update", "music").stdout)
+            self.assertIn("Updated qr", apt("update", "qr").stdout)
             self.assertEqual(saved.read_bytes(), new_source)
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
